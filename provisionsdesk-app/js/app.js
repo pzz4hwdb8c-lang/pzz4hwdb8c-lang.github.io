@@ -1,5 +1,7 @@
+import { loginEmail, passwordHelp, usernameError } from "./access.js";
 import { CAMPAIGN_ORDER, orderGroups, readCampaigns } from "./campaigns.js";
 import { jbGauge, provisionBars, provisionDonut, quotaBars, weekBars } from "./charts.js";
+import { animateNode, closeLayer, drawStrokes, growMarks, openLayer, playCounts } from "./motion.js";
 import {
   DEFAULT_PROFILE,
   GROUP_RULES,
@@ -99,8 +101,7 @@ function bindAuth() {
     if (panel) showPanel(panel.dataset.panel);
   });
   document.getElementById("form-login").addEventListener("submit", onLogin);
-  document.getElementById("form-signup").addEventListener("submit", onSignup);
-  document.getElementById("form-forgot").addEventListener("submit", onForgot);
+  document.getElementById("forgot-link").addEventListener("click", onPasswordHelp);
   document.getElementById("form-recovery").addEventListener("submit", onRecovery);
   document.getElementById("demo-btn").addEventListener("click", () => openDesk({ demo: true }));
 }
@@ -180,41 +181,22 @@ async function onLogin(event) {
   event.preventDefault();
   clearAuthMessages();
   const form = event.currentTarget;
+  const email = loginEmail(form.username.value);
+  if (!email) {
+    showAuthError("Bitte den Benutzernamen eintragen.");
+    return;
+  }
   const { error } = await state.supabase.auth.signInWithPassword({
-    email: form.email.value.trim(),
+    email,
     password: form.password.value,
   });
   if (error) showAuthError(authMessage(error));
 }
 
-async function onSignup(event) {
-  event.preventDefault();
+function onPasswordHelp() {
   clearAuthMessages();
-  const form = event.currentTarget;
-  if (form.password.value !== form.password2.value) {
-    showAuthError("Die Passwörter stimmen nicht überein.");
-    return;
-  }
-  const { data, error } = await state.supabase.auth.signUp({
-    email: form.email.value.trim(),
-    password: form.password.value,
-    options: { emailRedirectTo: appBaseUrl() },
-  });
-  if (error) {
-    showAuthError(authMessage(error));
-    return;
-  }
-  if (!data.session) showAuthInfo("Bitte bestätigen Sie den Link in der E-Mail. Danach können Sie sich anmelden.");
-}
-
-async function onForgot(event) {
-  event.preventDefault();
-  clearAuthMessages();
-  const { error } = await state.supabase.auth.resetPasswordForEmail(event.currentTarget.email.value.trim(), {
-    redirectTo: appBaseUrl(),
-  });
-  if (error) showAuthError(authMessage(error));
-  else showAuthInfo("Wenn die Adresse bekannt ist, ist der Link unterwegs.");
+  const help = passwordHelp();
+  showAuthInfo(help.message);
 }
 
 async function onRecovery(event) {
@@ -232,7 +214,7 @@ async function onRecovery(event) {
 
 function authMessage(error) {
   const text = (error?.message || "").toLowerCase();
-  if (text.includes("invalid login") || text.includes("invalid credentials")) return "E-Mail oder Passwort ist falsch.";
+  if (text.includes("invalid login") || text.includes("invalid credentials")) return "Benutzername oder Passwort ist falsch.";
   if (text.includes("already")) return "Für diese E-Mail gibt es schon ein Konto.";
   if (text.includes("not confirmed") || text.includes("email not confirmed")) return "Bitte bestätigen Sie zuerst den Link in der E-Mail.";
   if (text.includes("password")) return "Das Passwort muss mindestens 8 Zeichen haben.";
@@ -320,6 +302,14 @@ function bindAppOnce() {
       event.preventDefault();
       bookContract();
     }
+    if (event.target.id === "password-gate") {
+      event.preventDefault();
+      changeOwnPassword(event.target);
+    }
+    if (event.target.id === "access-form") {
+      event.preventDefault();
+      createAccess(event.target);
+    }
   });
   view.addEventListener("click", (event) => {
     const button = event.target.closest("[data-action]");
@@ -334,6 +324,9 @@ function bindAppOnce() {
     if (action === "onboard-back") onboardBack();
     if (action === "finish-onboarding") finishOnboarding();
     if (action === "start-tour") startTour();
+    if (action === "access-reset") resetAccess(id);
+    if (action === "access-lock") lockAccess(id, button.dataset.locked !== "1");
+    if (action === "access-delete") deleteAccess(button, id);
   });
   document.getElementById("welcome-close").addEventListener("click", dismissWelcome);
   document.getElementById("welcome").addEventListener("click", (event) => {
@@ -516,6 +509,9 @@ function applyProfile(raw) {
     nachname,
     display_name: combined || base.display_name,
     id: raw?.id ?? base.id ?? null,
+    username: String(raw?.username ?? ""),
+    is_admin: raw?.is_admin === true,
+    must_change_password: raw?.must_change_password === true,
   };
 }
 
@@ -562,7 +558,23 @@ function queueProfile(immediate = false) {
   }, "upsert", immediate ? { immediate: true } : {});
 }
 
+function syncAdminNav() {
+  const admin = state.profile.is_admin === true && !state.demo;
+  document.querySelectorAll("[data-admin]").forEach((node) => {
+    node.hidden = !admin;
+  });
+}
+
 function renderView() {
+  syncAdminNav();
+  if (!state.demo && state.profile.must_change_password) {
+    document.body.classList.remove("is-onboarding");
+    document.getElementById("welcome").hidden = true;
+    const view = document.getElementById("view");
+    view.innerHTML = renderPasswordGate();
+    document.getElementById("who").textContent = greeting();
+    return;
+  }
   if (state.profile.onboarded === false) {
     document.body.classList.add("is-onboarding");
     if (!state.draft) state.draft = { step: 1, vorname: "", nachname: "", selected: [], mains: [] };
@@ -575,6 +587,7 @@ function renderView() {
   document.body.classList.remove("is-onboarding");
   state.draft = null;
   const calc = currentCalc();
+  if (state.view === "zugaenge" && state.profile.is_admin !== true) state.view = "uebersicht";
   const views = {
     uebersicht: () => renderOverview(calc),
     vertraege: () => renderVertraege(),
@@ -582,8 +595,13 @@ function renderView() {
     provision: () => renderProvision(calc),
     regelwerk: () => renderRules(),
     profil: () => renderProfile(),
+    zugaenge: () => renderAccess(),
   };
-  document.getElementById("view").innerHTML = (views[state.view] || views.uebersicht)();
+  const view = document.getElementById("view");
+  view.classList.remove("is-entering");
+  view.innerHTML = (views[state.view] || views.uebersicht)();
+  void view.offsetWidth;
+  view.classList.add("is-entering");
   document.querySelectorAll("[data-view]").forEach((button) => {
     button.setAttribute("aria-current", button.dataset.view === state.view ? "page" : "false");
   });
@@ -593,7 +611,8 @@ function renderView() {
     adaptBookForm();
     updatePreview();
   }
-  paintFigures();
+  paintFigures({ fromZero: true, draw: true });
+  if (state.view === "zugaenge") loadAccess();
   maybeWelcome();
 }
 
@@ -607,24 +626,56 @@ function paintStatus(status) {
   else el.removeAttribute("title");
 }
 
-function paintFigures() {
+function metric(value, kind) {
+  if (value == null || !Number.isFinite(Number(value))) return { text: true, kind };
+  return { value: Number(value), kind };
+}
+
+function paintFigures(options = {}) {
   const calc = currentCalc();
-  const set = (key, text) => {
-    document.querySelectorAll(`[data-bind="${key}"]`).forEach((node) => {
-      node.textContent = text;
-    });
+  const metrics = {
+    provision: metric(calc.provision, "euro"),
+    brutto: metric(calc.stundenBrutto, "euro"),
+    "provision-signed": metric(calc.provision, "signed"),
+    wage: metric(state.profile.stundenlohn, "euro"),
   };
-  set("provision", formatEuro(calc.provision));
-  set("brutto", formatEuro(calc.stundenBrutto));
-  set("side", `${formatSignedEuro(calc.provision)} aktuelle Provision`);
-  set("wage", `${formatEuro(state.profile.stundenlohn)} je Stunde`);
   for (const id of visibleIds()) {
-    set(`jb-${id}`, formatJb(calc.groups[id].jb));
-    set(`nettos-${id}`, String(calc.groups[id].nettos));
-    set(`pay-${id}`, formatEuro(calc.groups[id].provision));
+    const group = calc.groups[id];
+    metrics[`jb-${id}`] = metric(group.jb, "jb");
+    metrics[`nettos-${id}`] = metric(group.nettos, "int");
+    metrics[`pay-${id}`] = metric(group.provision, "euro");
+    metrics[`rate-${id}`] = metric(group.nettosProStunde, "num");
+    metrics[`hours-${id}`] = metric(group.stunden, "num");
+    metrics[`gap-${id}`] = group.missingNettos === 0 ? { text: "erreicht" } : metric(group.missingNettos, "gap");
+    group.milestones.forEach((step, index) => {
+      const key = `miss-${id}-${index}`;
+      if (step.reached) metrics[key] = { text: "erreicht" };
+      else metrics[key] = metric(step.missing, "euro");
+    });
   }
+  document.querySelectorAll("[data-bind]").forEach((node) => {
+    const spec = metrics[node.dataset.bind];
+    if (!spec) return;
+    if (typeof spec.text === "string") {
+      node.removeAttribute("data-kind");
+      node.dataset.target = "";
+      node.textContent = spec.text;
+      return;
+    }
+    if (spec.value == null) {
+      node.dataset.kind = spec.kind || "num";
+      node.dataset.target = "";
+      return;
+    }
+    node.dataset.kind = spec.kind;
+    node.dataset.target = String(spec.value);
+  });
   const weeks = document.querySelector("[data-bind='weeks']");
   if (weeks) weeks.innerHTML = weeksHtml(calc);
+  const view = document.getElementById("view");
+  playCounts(view, { fromZero: options.fromZero === true });
+  growMarks(view, { fromZero: options.fromZero === true });
+  if (options.draw) drawStrokes(view);
   const who = document.getElementById("who");
   if (who && document.activeElement?.name !== "vorname" && document.activeElement?.name !== "nachname") {
     who.textContent = greeting();
@@ -644,7 +695,7 @@ function sparkline(calc) {
     const y = height - 2 - (value / max) * (height - 8);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   }).join(" ");
-  return `<svg class="spark" viewBox="0 0 ${width} ${height}" aria-hidden="true"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="1.15"></polyline></svg>`;
+  return `<svg class="spark" viewBox="0 0 ${width} ${height}" aria-hidden="true"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="1.15" pathLength="1" data-stroke data-stroke-from="1" data-stroke-to="0" data-stroke-array="1"></polyline></svg>`;
 }
 
 function renderOverview(calc) {
@@ -658,19 +709,19 @@ function renderOverview(calc) {
     <section class="bento">
       <article class="hero-card hero-card--main">
         <p class="kicker">Aktuelle Provision</p>
-        <p class="hero-num" data-bind="provision">${esc(formatEuro(calc.provision))}</p>
+        <p class="hero-num is-figure" data-bind="provision"></p>
         ${sparkline(calc)}
       </article>
       <article class="hero-card">
         <p class="kicker">Stunden-Brutto</p>
-        <p class="hero-num hero-num--minor" data-bind="brutto">${esc(formatEuro(calc.stundenBrutto))}</p>
+        <p class="hero-num hero-num--minor is-figure" data-bind="brutto"></p>
       </article>
     </section>
     <section class="jb-grid">
       ${ids.map((id) => `
         <article class="jb-chip tone-${id}">
           <span>${esc(GROUP_RULES[id].label)}</span>
-          <strong data-bind="jb-${id}">${esc(formatJb(calc.groups[id].jb))}</strong>
+          <strong class="is-figure" data-bind="jb-${id}"></strong>
         </article>`).join("")}
     </section>
     <section class="chart-grid">${chartsHtml(calc, ids)}</section>
@@ -694,7 +745,7 @@ function chartsHtml(calc, ids) {
     target: GROUP_RULES[id].nettosPerHour,
   }));
   return `
-    <div class="chart-card">${ids.map((id) => jbGauge(GROUP_RULES[id].label, calc.groups[id].jb, calc.groups[id].milestones)).join("")}</div>
+    <div class="chart-card">${ids.map((id) => jbGauge(id, GROUP_RULES[id].label, calc.groups[id].jb, calc.groups[id].milestones)).join("")}</div>
     <div class="chart-card chart-card--split">
       ${provisionDonut(parts)}
       ${provisionBars(parts)}
@@ -707,7 +758,7 @@ function groupCard(group, rules) {
   const quota = rules.nettosPerHour == null
     ? ""
     : `<div><b>${formatNum(rules.nettosPerHour, 0)}</b><span>Ziel / Std</span></div>
-       <div class="quota">${quotaLabel(group.missingNettos)}<span>Quote</span></div>`;
+       <div class="quota">${quotaLabel(rules.id, group.missingNettos)}<span>Quote</span></div>`;
   const stamp = group.freigabe
     ? `<span class="stamp is-ok">Freigabe</span>`
     : group.offen
@@ -720,31 +771,31 @@ function groupCard(group, rules) {
         <p>${esc(rules.subtitle)}</p>
       </header>
       <div class="nettos" data-spot="nettos">
-        <div class="nettos-main"><b>${group.nettos}</b><span>Nettos</span></div>
-        <div><b>${formatNum(group.nettosProStunde, 1)}</b><span>Nettos/Std</span></div>
-        <div><b>${formatNum(group.stunden, 1)}</b><span>Stunden</span></div>
+        <div class="nettos-main"><b class="is-figure" data-bind="nettos-${rules.id}"></b><span>Nettos</span></div>
+        <div><b class="is-figure" data-bind="rate-${rules.id}"></b><span>Nettos/Std</span></div>
+        <div><b class="is-figure" data-bind="hours-${rules.id}"></b><span>Stunden</span></div>
         ${quota}
       </div>
       <ol class="steps" data-spot="jb">
-        ${group.milestones.map((step) => `
+        ${group.milestones.map((step, index) => `
           <li class="${step.reached ? "is-done" : ""}">
             <span class="dot"></span>
             <span>${esc(step.label)}</span>
-            <strong>${step.reached ? "erreicht" : step.missing == null ? "–" : esc(formatEuro(step.missing))}</strong>
+            <strong class="is-figure" data-bind="miss-${rules.id}-${index}"></strong>
           </li>`).join("")}
       </ol>
       <footer data-spot="freigabe">
         ${stamp}
         <span>${group.vertraege} ${group.vertraege === 1 ? "Vertrag" : "Verträge"}</span>
-        <strong data-bind="pay-${rules.id}">${esc(formatEuro(group.provision))}</strong>
+        <strong class="is-figure" data-bind="pay-${rules.id}"></strong>
       </footer>
     </article>`;
 }
 
-function quotaLabel(missing) {
-  if (missing == null) return `<b>–</b>`;
-  if (missing === 0) return `<b class="is-ok">erreicht</b>`;
-  return `<b class="is-offen">${missing} fehlen</b>`;
+function quotaLabel(id, missing) {
+  if (missing == null) return `<b data-bind="gap-${id}">–</b>`;
+  if (missing === 0) return `<b class="is-ok" data-bind="gap-${id}">erreicht</b>`;
+  return `<b class="is-offen is-figure" data-bind="gap-${id}"></b>`;
 }
 
 function renderProvision(calc) {
@@ -752,7 +803,7 @@ function renderProvision(calc) {
     <section class="hero hero--single">
       <article class="hero-card hero-card--main">
         <p class="kicker">Aktuelle Provision</p>
-        <p class="hero-num" data-bind="provision">${esc(formatEuro(calc.provision))}</p>
+        <p class="hero-num is-figure" data-bind="provision"></p>
       </article>
     </section>
     <section class="prov-list" data-spot="provision">
@@ -760,9 +811,9 @@ function renderProvision(calc) {
         const group = calc.groups[id];
         return `<article class="prov tone-${id}">
           <h2>${esc(GROUP_RULES[id].label)}</h2>
-          <p data-bind="jb-${id}">${esc(formatJb(group.jb))}</p>
-          <p><b data-bind="nettos-${id}">${group.nettos}</b> Nettos</p>
-          <p class="prov-euro" data-bind="pay-${id}">${esc(formatEuro(group.provision))}</p>
+          <p class="is-figure" data-bind="jb-${id}"></p>
+          <p><b class="is-figure" data-bind="nettos-${id}"></b> Nettos</p>
+          <p class="prov-euro is-figure" data-bind="pay-${id}"></p>
         </article>`;
       }).join("")}
     </section>`;
@@ -778,14 +829,14 @@ function renderStunden(calc) {
     <section class="hero hero--single" data-spot="stunden">
       <article class="hero-card hero-card--main">
         <p class="kicker">Stunden-Brutto</p>
-        <p class="hero-num" data-bind="brutto">${esc(formatEuro(calc.stundenBrutto))}</p>
-        <p class="wage-line" data-bind="wage">${esc(formatEuro(state.profile.stundenlohn))} je Stunde</p>
-        <p class="side-line" data-bind="side">${esc(formatSignedEuro(calc.provision))} aktuelle Provision</p>
+        <p class="hero-num is-figure" data-bind="brutto"></p>
+        <p class="wage-line"><span class="is-figure" data-bind="wage"></span> je Stunde</p>
+        <p class="side-line"><span class="is-figure" data-bind="provision-signed"></span> aktuelle Provision</p>
       </article>
     </section>
     <section class="weeks" data-bind="weeks">${weeksHtml(calc)}</section>
     <div class="live-strip">
-      ${ids.map((id) => `<span class="tone-${id}"><em>${esc(shortName(id))}</em> <b data-bind="jb-${id}">${esc(formatJb(calc.groups[id].jb))}</b></span>`).join("")}
+      ${ids.map((id) => `<span class="tone-${id}"><em>${esc(shortName(id))}</em> <b class="is-figure" data-bind="jb-${id}"></b></span>`).join("")}
     </div>
     <div class="day-scroll">
       <div class="days" style="--day-cols:${ids.length * 2 + 1}">
@@ -813,14 +864,14 @@ function shown(value, digits) {
 }
 
 function weeksHtml(calc) {
-  const bars = calc.weeks.map((week) => bar(`KW ${week.week}${week.partial ? ` · ${week.days} T.` : ""}`, week.paidHours, week.target));
-  bars.push(bar("Monat", calc.paidHours, state.profile.ziel_stunden_monat));
+  const bars = calc.weeks.map((week) => bar(`KW ${week.week}${week.partial ? ` · ${week.days} T.` : ""}`, week.paidHours, week.target, `week-${week.week}`));
+  bars.push(bar("Monat", calc.paidHours, state.profile.ziel_stunden_monat, "month-hours"));
   return bars.join("");
 }
 
-function bar(label, hours, target) {
-  const width = target > 0 ? Math.min(100, (hours / target) * 100) : 0;
-  return `<div class="bar"><div class="bar-top"><span>${esc(label)}</span><span>${esc(formatHours(hours))} / ${esc(formatNum(target, 0))} h</span></div><div class="track"><span style="width:${width}%"></span></div></div>`;
+function bar(label, hours, target, key) {
+  const scale = target > 0 ? Math.min(1, hours / target) : 0;
+  return `<div class="bar"><div class="bar-top"><span>${esc(label)}</span><span><b class="is-figure" data-bind="${key}" data-kind="hours" data-target="${Number(hours) || 0}"></b> / ${esc(formatNum(target, 0))} h</span></div><div class="track"><span class="fill" data-scale="${scale}" data-scale-key="${key}" data-axis="x"></span></div></div>`;
 }
 
 function renderVertraege() {
@@ -930,13 +981,18 @@ function updatePreview() {
   if (!node) return;
   const draft = draftFromForm();
   if (!draft) {
+    node.removeAttribute("data-kind");
+    node.dataset.target = "";
     node.textContent = "";
     node.className = "preview";
     return;
   }
   const delta = provisionDelta(viewState(), draft).delta;
-  node.textContent = formatSignedEuro(delta);
-  node.className = `preview is-on ${delta > 0 ? "is-up" : delta < 0 ? "is-down" : ""}`;
+  node.dataset.bind = "preview";
+  node.dataset.kind = "signed";
+  node.dataset.target = String(delta);
+  node.className = `preview is-figure is-on ${delta > 0 ? "is-up" : delta < 0 ? "is-down" : ""}`;
+  animateNode(node);
 }
 
 function draftFromForm() {
@@ -1147,6 +1203,178 @@ function saveProfileField(el) {
   paintFigures();
 }
 
+function renderPasswordGate() {
+  return `
+    <form id="password-gate" class="panel profile-form">
+      <p class="kicker">Erster Start</p>
+      <h2>Eigenes Passwort</h2>
+      <p class="lede">Das Startpasswort gilt nur für die erste Anmeldung.</p>
+      <p id="gate-error" class="banner is-bad" hidden></p>
+      <label>Neues Passwort <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Wiederholen <input name="password2" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button type="submit">Passwort speichern</button>
+    </form>`;
+}
+
+async function changeOwnPassword(form) {
+  const error = document.getElementById("gate-error");
+  error.hidden = true;
+  if (form.password.value !== form.password2.value) {
+    error.textContent = "Die Passwörter stimmen nicht überein.";
+    error.hidden = false;
+    return;
+  }
+  const { error: updateError } = await state.supabase.auth.updateUser({ password: form.password.value });
+  if (updateError) {
+    error.textContent = authMessage(updateError);
+    error.hidden = false;
+    return;
+  }
+  const { error: rpcError } = await state.supabase.rpc("clear_password_prompt");
+  if (rpcError) {
+    error.textContent = "Das Passwort ist neu, der Hinweis konnte aber nicht geschlossen werden.";
+    error.hidden = false;
+    return;
+  }
+  state.profile = { ...state.profile, must_change_password: false };
+  writeSnapshot();
+  renderView();
+}
+
+function renderAccess() {
+  return `
+    <section class="panel" id="access-panel">
+      <p class="kicker">Admin</p>
+      <h2>Zugänge</h2>
+      <p class="lede">Namen und Benutzernamen. Keine Verträge, keine Stunden.</p>
+      <p id="access-error" class="banner is-bad" hidden></p>
+      <div id="access-secret"></div>
+      <form id="access-form" class="profile-form">
+        <label>Vorname <input name="vorname" maxlength="40" required></label>
+        <label>Nachname <input name="nachname" maxlength="40" required></label>
+        <label>Benutzername <input name="username" autocapitalize="none" spellcheck="false" required></label>
+        <button type="submit">Zugang anlegen</button>
+      </form>
+      <div id="access-list" class="access-list"><p class="empty">Wird geladen…</p></div>
+    </section>`;
+}
+
+async function adminCall(action, payload = {}) {
+  const { data } = await state.supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Nicht angemeldet.");
+  const config = window.PROVISIONSDESK_CONFIG || {};
+  const response = await fetch(`${config.SUPABASE_URL}/functions/v1/admin-access`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      apikey: config.SUPABASE_ANON_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || "Das hat nicht geklappt.");
+  return body;
+}
+
+function accessError(error) {
+  const node = document.getElementById("access-error");
+  if (!node) return;
+  node.textContent = error?.message || "Das hat nicht geklappt.";
+  node.hidden = false;
+}
+
+function showSecret(title, password) {
+  const node = document.getElementById("access-secret");
+  if (!node) return;
+  node.innerHTML = `<div class="secret"><p class="kicker">${esc(title)}</p><p class="is-figure">${esc(password)}</p><p class="lede">Einmal anzeigen, dann weitergeben.</p></div>`;
+}
+
+async function loadAccess() {
+  const list = document.getElementById("access-list");
+  if (!list) return;
+  try {
+    const { accounts } = await adminCall("list");
+    list.innerHTML = accounts.length
+      ? accounts.map(accessRow).join("")
+      : `<p class="empty">Noch keine Zugänge.</p>`;
+  } catch (error) {
+    list.innerHTML = "";
+    accessError(error);
+  }
+}
+
+function accessRow(account) {
+  const name = [account.vorname, account.nachname].filter(Boolean).join(" ") || account.username;
+  const status = account.locked ? "gesperrt" : "offen";
+  const self = account.id === state.userId;
+  const actions = self
+    ? ""
+    : `<div class="access-actions">
+        <button type="button" class="ghost" data-action="access-reset" data-id="${esc(account.id)}">Passwort zurücksetzen</button>
+        <button type="button" class="ghost" data-action="access-lock" data-id="${esc(account.id)}" data-locked="${account.locked ? "1" : "0"}">${account.locked ? "Entsperren" : "Sperren"}</button>
+        <button type="button" class="ghost" data-action="access-delete" data-id="${esc(account.id)}">Löschen</button>
+      </div>`;
+  return `<article class="access-row">
+    <div><h3>${esc(name)}</h3><p class="lede">${esc(account.username)} · ${status}${account.isAdmin ? " · Admin" : ""}</p></div>
+    ${actions}
+  </article>`;
+}
+
+async function createAccess(form) {
+  const problem = usernameError(form.username.value);
+  if (problem) {
+    accessError(new Error(problem));
+    return;
+  }
+  try {
+    const result = await adminCall("create", {
+      vorname: form.vorname.value,
+      nachname: form.nachname.value,
+      username: form.username.value,
+    });
+    form.reset();
+    showSecret("Startpasswort", result.password);
+    await loadAccess();
+  } catch (error) {
+    accessError(error);
+  }
+}
+
+async function resetAccess(userId) {
+  try {
+    const result = await adminCall("reset", { userId });
+    showSecret("Neues Passwort", result.password);
+    await loadAccess();
+  } catch (error) {
+    accessError(error);
+  }
+}
+
+async function lockAccess(userId, locked) {
+  try {
+    await adminCall("lock", { userId, locked });
+    await loadAccess();
+  } catch (error) {
+    accessError(error);
+  }
+}
+
+async function deleteAccess(button, userId) {
+  if (button.dataset.confirm !== "1") {
+    button.dataset.confirm = "1";
+    button.textContent = "Wirklich löschen";
+    return;
+  }
+  try {
+    await adminCall("delete", { userId });
+    await loadAccess();
+  } catch (error) {
+    accessError(error);
+  }
+}
+
 function renderProfile() {
   const profile = state.profile;
   const draft = { selected: profile.selected_groups, mains: profile.main_groups };
@@ -1341,7 +1569,7 @@ function startTour() {
   state.touring = true;
   state.tour = 0;
   document.body.classList.add("is-tour");
-  document.getElementById("welcome").hidden = true;
+  closeLayer(document.getElementById("welcome"));
   showTour();
 }
 
@@ -1352,7 +1580,7 @@ function showTour() {
   document.querySelectorAll(".is-spot").forEach((node) => node.classList.remove("is-spot"));
   document.querySelectorAll(`[data-spot="${step.spot}"]`).forEach((node) => node.classList.add("is-spot"));
   const box = document.getElementById("tour");
-  box.hidden = false;
+  if (box.hidden) openLayer(box);
   document.getElementById("tour-progress").textContent = `${state.tour + 1} / ${TOUR.length}`;
   document.getElementById("tour-title").textContent = step.title;
   document.getElementById("tour-body").textContent = step.body;
@@ -1372,15 +1600,15 @@ function endTour() {
   state.touring = false;
   state.tour = null;
   document.body.classList.remove("is-tour");
-  document.getElementById("tour").hidden = true;
   document.querySelectorAll(".is-spot").forEach((node) => node.classList.remove("is-spot"));
   state.view = "uebersicht";
   renderView();
+  closeLayer(document.getElementById("tour"), () => maybeWelcome());
 }
 
 function maybeWelcome() {
   const modal = document.getElementById("welcome");
-  if (!modal || state.touring || state.profile.onboarded === false) return;
+  if (!modal || state.touring || state.profile.onboarded === false || !document.getElementById("tour").hidden) return;
   if (!localStorage.getItem(tourKey())) {
     startTour();
     return;
@@ -1391,8 +1619,8 @@ function maybeWelcome() {
   document.getElementById("welcome-title").textContent = greeting();
   document.getElementById("welcome-body").innerHTML = `
     <div class="welcome-grid">
-      <p><span>Aktuelle Provision</span><strong>${esc(formatEuro(calc.provision))}</strong></p>
-      <p><span>Stunden-Brutto</span><strong>${esc(formatEuro(calc.stundenBrutto))}</strong></p>
+      <p><span>Aktuelle Provision</span><strong class="is-figure" data-bind="welcome-provision" data-kind="euro" data-target="${calc.provision}" data-from="0"></strong></p>
+      <p><span>Stunden-Brutto</span><strong class="is-figure" data-bind="welcome-brutto" data-kind="euro" data-target="${calc.stundenBrutto}" data-from="0"></strong></p>
     </div>
     <ul class="welcome-list">
       ${mains.map((id) => {
@@ -1400,15 +1628,16 @@ function maybeWelcome() {
         const ziel = GROUP_RULES[id].nettosPerHour;
         const rate = group.nettosProStunde == null ? "–" : formatNum(group.nettosProStunde, 1);
         const quota = ziel == null ? "" : ` / Ziel ${formatNum(ziel, 0)}`;
-        return `<li><strong>${esc(GROUP_RULES[id].label)}</strong><span>${esc(formatJb(group.jb))}</span><span>${esc(rate)} Nettos/Std${esc(quota)}</span></li>`;
+        return `<li><strong>${esc(GROUP_RULES[id].label)}</strong><span class="is-figure" data-bind="welcome-jb-${id}" data-kind="jb" data-target="${group.jb ?? ""}" data-from="0"></span><span>${esc(rate)} Nettos/Std${esc(quota)}</span></li>`;
       }).join("")}
     </ul>`;
-  modal.hidden = false;
+  openLayer(modal);
+  playCounts(modal, { fromZero: true });
 }
 
 function dismissWelcome() {
   sessionStorage.setItem(welcomeKey(), "1");
-  document.getElementById("welcome").hidden = true;
+  closeLayer(document.getElementById("welcome"));
 }
 
 function renderRules() {

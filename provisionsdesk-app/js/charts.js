@@ -8,7 +8,7 @@ function num(value) {
   return new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 0 }).format(value ?? 0);
 }
 
-export function jbGauge(label, jb, milestones) {
+export function jbGauge(id, label, jb, milestones) {
   const top = milestones.at(-1)?.target ?? 12;
   const scale = top + 2.5;
   const value = jb == null ? 0 : Math.max(0, jb);
@@ -19,10 +19,10 @@ export function jbGauge(label, jb, milestones) {
   }));
   return `
     <figure class="chart">
-      <figcaption><span>${label}</span><strong>${jb == null ? "–" : num(jb)}</strong></figcaption>
+      <figcaption><span>${label}</span><strong class="is-figure" data-bind="jb-${id}"></strong></figcaption>
       <svg viewBox="0 0 240 28" role="img" aria-label="${label}">
         <line x1="0" y1="14" x2="240" y2="14" stroke="${DIM}" stroke-width="1"></line>
-        <line x1="0" y1="14" x2="${width}" y2="14" stroke="${ACCENT}" stroke-width="1"></line>
+        <line x1="0" y1="14" x2="${width}" y2="14" stroke="${ACCENT}" stroke-width="1" data-stroke data-stroke-from="${width}" data-stroke-to="0" data-stroke-array="${width}"></line>
         ${ticks.map((tick) => `<line x1="${tick.at}" y1="8" x2="${tick.at}" y2="20" stroke="${INK}" stroke-width="1"></line>`).join("")}
       </svg>
       <div class="ticks">${ticks.map((tick) => `<span style="left:${(tick.at / 240) * 100}%">${tick.label}</span>`).join("")}</div>
@@ -38,8 +38,8 @@ export function provisionBars(parts) {
         ${parts.map((part) => `
           <div class="hbar">
             <span>${part.label}</span>
-            <span class="hbar-track"><span style="width:${(part.value / max) * 100}%"></span></span>
-            <b>${part.text}</b>
+            <span class="hbar-track"><span class="fill" data-scale="${part.value / max}" data-scale-key="paybar-${part.id}" data-axis="x"></span></span>
+            <b class="is-figure" data-bind="pay-${part.id}"></b>
           </div>`).join("")}
       </div>
     </figure>`;
@@ -55,7 +55,7 @@ export function provisionDonut(parts) {
         const length = (part.value / total) * circ;
         const dash = `${length} ${circ - length}`;
         const stroke = index === 0 ? ACCENT : INK;
-        const arc = `<circle cx="50" cy="50" r="${radius}" fill="none" stroke="${stroke}" stroke-width="1.25" stroke-dasharray="${dash}" stroke-dashoffset="${-cursor}" transform="rotate(-90 50 50)"></circle>`;
+        const arc = `<circle cx="50" cy="50" r="${radius}" fill="none" stroke="${stroke}" stroke-width="1.25" transform="rotate(-90 50 50)" data-stroke data-stroke-from="${-(cursor + length)}" data-stroke-to="${-cursor}" data-stroke-array="${length} ${circ - length}"></circle>`;
         cursor += length;
         return arc;
       })
@@ -76,8 +76,8 @@ export function quotaBars(parts) {
           const pct = part.rate == null || !part.target ? 0 : Math.min(150, (part.rate / part.target) * 100);
           return `<div class="hbar">
             <span>${part.label}</span>
-            <span class="hbar-track"><span class="quota-mark"></span><span style="width:${(pct / 150) * 100}%"></span></span>
-            <b>${part.rate == null ? "–" : num(part.rate)}</b>
+            <span class="hbar-track"><span class="quota-mark"></span><span class="fill" data-scale="${pct / 150}" data-scale-key="quota-${part.id}" data-axis="x"></span></span>
+            <b class="is-figure" data-bind="rate-${part.id}"></b>
           </div>`;
         }).join("")}
       </div>
@@ -92,7 +92,7 @@ export function weekBars(weeks, target) {
       <div class="vbars">
         ${weeks.map((week) => `
           <div class="vbar">
-            <span class="vbar-col"><span style="height:${(week.paidHours / max) * 100}%"></span><i style="bottom:${(target / max) * 100}%"></i></span>
+            <span class="vbar-col"><span class="fill" data-scale="${week.paidHours / max}" data-scale-key="vbar-${week.week}" data-axis="y"></span><i style="bottom:${(target / max) * 100}%"></i></span>
             <b>${week.week}</b>
           </div>`).join("")}
       </div>
