@@ -1,25 +1,22 @@
 /**
  * Provision und Stunden-Brutto. Reine Funktionen.
  *
- * Staffeln stehen je Gruppe in GROUP_RULES. Zahn Kalt und Sterbe Kalt
- * haben eigene Arrays, damit eine neue Kalt-Regel nur dort geändert wird.
+ * Staffeln stehen je Gruppe in GROUP_RULES. Dieselbe Grenzregel überall:
+ * die gemeinsame Grenze gehört zur höheren Staffel, die oberste Stufe
+ * beginnt erst darüber. Der letzte Meilenstein gilt deshalb erst knapp
+ * über seinem Ziel.
  *
- * Bestand / Zahn Kalt / Sterbe Kalt, Euro je Vertrag:
- *   JB < 9        → 0 €
- *   9 ≤ JB < 10   → 5 €
- *   10 ≤ JB ≤ 11  → 15 €
- *   JB > 11       → 20 €
- * Die 20-€-Staffel beginnt erst über 11. Der Meilenstein „JB 11“ gilt
- * deshalb erst knapp darüber.
+ * Bestand, Euro je Vertrag: < 9 → 0, 9 ≤ JB < 10 → 5, 10 ≤ JB ≤ 11 → 15, > 11 → 20.
+ * Zahn Kalt: < 9 → 0, 9 ≤ JB < 10 → 10, 10 ≤ JB ≤ 11 → 15, > 11 → 20.
+ * Sterbe Kalt: < 10 → 0, 10 ≤ JB < 11 → 10, 11 ≤ JB ≤ 12 → 15, > 12 → 20.
  *
- * Aktuelle Provision einer Gruppe ist 0, solange die Freigabe fehlt.
- * Unter JB 9 ist sie immer 0. „Offen“ nur bei verfehlter Nettos-Quote
- * oder JB unter 9 (Lead hat keine Quote, dort nur bei JB unter 9).
+ * Aktuelle Provision ist 0 ohne Freigabe und unter der ersten Stufe der Gruppe.
+ * „Offen“ nur bei verfehlter Nettos-Quote oder JB unter dieser ersten Stufe.
  */
 
 export const GROUP_ORDER = ["bestand", "zahn_kalt", "sterbe_kalt", "lead"];
 
-function standardTiers() {
+function bestandTiers() {
   return [
     { min: 9, max: 10, amount: 5 },
     { min: 10, max: 11, inclusive: true, amount: 15 },
@@ -27,12 +24,28 @@ function standardTiers() {
   ];
 }
 
-function standardMilestones() {
+function zahnTiers() {
   return [
-    { label: "JB 9", target: 9, strict: false },
-    { label: "JB 10", target: 10, strict: false },
-    { label: "JB 11", target: 11, strict: true },
+    { min: 9, max: 10, amount: 10 },
+    { min: 10, max: 11, inclusive: true, amount: 15 },
+    { above: 11, amount: 20 },
   ];
+}
+
+function sterbeKaltTiers() {
+  return [
+    { min: 10, max: 11, amount: 10 },
+    { min: 11, max: 12, inclusive: true, amount: 15 },
+    { above: 12, amount: 20 },
+  ];
+}
+
+function milestones(steps) {
+  return steps.map((target, index) => ({
+    label: `JB ${target}`,
+    target,
+    strict: index === steps.length - 1,
+  }));
 }
 
 export const GROUP_RULES = {
@@ -44,9 +57,9 @@ export const GROUP_RULES = {
     minJbForPay: 9,
     jbOver: null,
     flatPerContract: null,
-    tiers: standardTiers(),
+    tiers: bestandTiers(),
     allowTreue: true,
-    milestones: standardMilestones(),
+    milestones: milestones([9, 10, 11]),
   },
   zahn_kalt: {
     id: "zahn_kalt",
@@ -56,21 +69,21 @@ export const GROUP_RULES = {
     minJbForPay: 9,
     jbOver: null,
     flatPerContract: null,
-    tiers: standardTiers(),
+    tiers: zahnTiers(),
     allowTreue: false,
-    milestones: standardMilestones(),
+    milestones: milestones([9, 10, 11]),
   },
   sterbe_kalt: {
     id: "sterbe_kalt",
     label: "Sterbe Kalt",
     subtitle: "Sterbegeld Kalt + Sterbegeld Kalt Neu",
     nettosPerHour: 9,
-    minJbForPay: 9,
+    minJbForPay: 10,
     jbOver: null,
     flatPerContract: null,
-    tiers: standardTiers(),
+    tiers: sterbeKaltTiers(),
     allowTreue: false,
-    milestones: standardMilestones(),
+    milestones: milestones([10, 11, 12]),
   },
   lead: {
     id: "lead",
@@ -212,7 +225,7 @@ export function freigabeMet(rules, { jb, nettos, stunden }) {
   return rateAtLeast(nettosProStunde(nettos, stunden), rules.nettosPerHour);
 }
 
-/** „Offen“ nur bei verfehlter Nettos-Quote oder JB unter 9. */
+/** „Offen“ nur bei verfehlter Nettos-Quote oder JB unter der ersten Stufe der Gruppe. */
 export function freigabeOffen(rules, { jb, nettos, stunden, vertraege = 0 }) {
   const activity = nettos > 0 || stunden > 0 || vertraege > 0;
   if (!activity) return false;

@@ -26,9 +26,9 @@ Ohne ausgefüllte `config.js` gibt es „Lokal ansehen“. Das bleibt auf diesem
 
 ## Regeln
 
-Die ausformulierten Regeln stehen in der App unter Regelwerk. Die Staffeln je Gruppe stehen an einer Stelle: `GROUP_RULES` in `js/calc.js`. Zahn Kalt und Sterbe Kalt haben eigene Einträge, auch solange die Beträge noch denen vom Bestand entsprechen.
+Die ausformulierten Regeln stehen in der App unter Regelwerk. Die Staffeln je Gruppe stehen an einer Stelle: `GROUP_RULES` in `js/calc.js`.
 
-Kurz: Unter JB 9 ist die Provision einer Gruppe 0 €. Aktuelle Provision zählt nur Gruppen mit Freigabe. „Offen“ steht nur bei verfehlter Nettos-Quote oder bei JB unter 9.
+Kurz: Bestand zahlt ab JB 9 (5 / 15 / 20 €), Zahn Kalt ab JB 9 (10 / 15 / 20 €), Sterbe Kalt ab JB 10 (10 / 15 / 20 €). Aktuelle Provision zählt nur Gruppen mit Freigabe. „Offen“ steht nur bei verfehlter Nettos-Quote oder unter der ersten Stufe der Gruppe.
 
 ## Tests
 
