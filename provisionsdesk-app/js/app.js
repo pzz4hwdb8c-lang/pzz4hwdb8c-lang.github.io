@@ -275,7 +275,7 @@ async function openDesk({ demo }) {
   document.getElementById("app").hidden = false;
   document.getElementById("mode-badge").hidden = !demo;
   bindAppOnce();
-  document.getElementById("view").innerHTML = `<p class="empty">Wird geladen…</p>`;
+  document.getElementById("view").innerHTML = `<div class="skel-stack"><div class="skeleton"></div><div class="skeleton short"></div><div class="skeleton"></div></div>`;
   state.engine.emit();
   if (!state.netBound) {
     state.netBound = true;
@@ -333,11 +333,24 @@ function bindAppOnce() {
     if (action === "onboard-next") onboardNext();
     if (action === "onboard-back") onboardBack();
     if (action === "finish-onboarding") finishOnboarding();
+    if (action === "start-tour") startTour();
   });
   document.getElementById("welcome-close").addEventListener("click", dismissWelcome);
   document.getElementById("welcome").addEventListener("click", (event) => {
     if (event.target.id === "welcome") dismissWelcome();
   });
+  if (localStorage.getItem("provisionsdesk.sidebar") === "1") document.body.classList.add("is-collapsed");
+  document.getElementById("collapse-btn").addEventListener("click", () => {
+    document.body.classList.toggle("is-collapsed");
+    localStorage.setItem("provisionsdesk.sidebar", document.body.classList.contains("is-collapsed") ? "1" : "0");
+  });
+  document.getElementById("tour-open").addEventListener("click", startTour);
+  document.getElementById("tour-open-mobile").addEventListener("click", () => {
+    document.getElementById("more").hidden = true;
+    startTour();
+  });
+  document.getElementById("tour-next").addEventListener("click", nextTour);
+  document.getElementById("tour-skip").addEventListener("click", endTour);
 }
 
 async function logout() {
@@ -618,18 +631,35 @@ function paintFigures() {
   }
 }
 
+function sparkline(calc) {
+  const total = daysInMonth(state.year, state.month);
+  const byDay = new Map((calc.days || []).map((day) => [day.datum, day.paidHours || 0]));
+  const values = [];
+  for (let day = 1; day <= total; day += 1) values.push(byDay.get(isoDate(state.year, state.month, day)) || 0);
+  const max = Math.max(1, ...values);
+  const width = 280;
+  const height = 46;
+  const points = values.map((value, index) => {
+    const x = (index / Math.max(1, values.length - 1)) * width;
+    const y = height - 2 - (value / max) * (height - 8);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${width} ${height}" aria-hidden="true"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="1.15"></polyline></svg>`;
+}
+
 function renderOverview(calc) {
   const ids = visibleIds();
   const name = fullName() || "Profil";
   return `
-    <header class="profile-head">
+    <header class="profile-head" data-spot="hero">
       <p class="kicker">Profil</p>
       <h2>${esc(name)}</h2>
     </header>
-    <section class="hero">
+    <section class="bento">
       <article class="hero-card hero-card--main">
         <p class="kicker">Aktuelle Provision</p>
         <p class="hero-num" data-bind="provision">${esc(formatEuro(calc.provision))}</p>
+        ${sparkline(calc)}
       </article>
       <article class="hero-card">
         <p class="kicker">Stunden-Brutto</p>
@@ -644,7 +674,7 @@ function renderOverview(calc) {
         </article>`).join("")}
     </section>
     <section class="chart-grid">${chartsHtml(calc, ids)}</section>
-    <section class="groups">
+    <section class="groups" data-spot="cards">
       ${ids.map((id) => groupCard(calc.groups[id], GROUP_RULES[id])).join("")}
     </section>`;
 }
@@ -689,21 +719,21 @@ function groupCard(group, rules) {
         <h2>${esc(rules.label)}</h2>
         <p>${esc(rules.subtitle)}</p>
       </header>
-      <div class="nettos">
+      <div class="nettos" data-spot="nettos">
         <div class="nettos-main"><b>${group.nettos}</b><span>Nettos</span></div>
         <div><b>${formatNum(group.nettosProStunde, 1)}</b><span>Nettos/Std</span></div>
         <div><b>${formatNum(group.stunden, 1)}</b><span>Stunden</span></div>
         ${quota}
       </div>
-      <ol class="steps">
+      <ol class="steps" data-spot="jb">
         ${group.milestones.map((step) => `
           <li class="${step.reached ? "is-done" : ""}">
-            <span class="dot">${step.reached ? "✓" : ""}</span>
+            <span class="dot"></span>
             <span>${esc(step.label)}</span>
             <strong>${step.reached ? "erreicht" : step.missing == null ? "–" : esc(formatEuro(step.missing))}</strong>
           </li>`).join("")}
       </ol>
-      <footer>
+      <footer data-spot="freigabe">
         ${stamp}
         <span>${group.vertraege} ${group.vertraege === 1 ? "Vertrag" : "Verträge"}</span>
         <strong data-bind="pay-${rules.id}">${esc(formatEuro(group.provision))}</strong>
@@ -725,7 +755,7 @@ function renderProvision(calc) {
         <p class="hero-num" data-bind="provision">${esc(formatEuro(calc.provision))}</p>
       </article>
     </section>
-    <section class="prov-list">
+    <section class="prov-list" data-spot="provision">
       ${visibleIds().map((id) => {
         const group = calc.groups[id];
         return `<article class="prov tone-${id}">
@@ -745,7 +775,7 @@ function renderStunden(calc) {
   const rows = [];
   for (let day = 1; day <= count; day += 1) rows.push(dayRow(isoDate(state.year, state.month, day)));
   return `
-    <section class="hero hero--single">
+    <section class="hero hero--single" data-spot="stunden">
       <article class="hero-card hero-card--main">
         <p class="kicker">Stunden-Brutto</p>
         <p class="hero-num" data-bind="brutto">${esc(formatEuro(calc.stundenBrutto))}</p>
@@ -797,7 +827,8 @@ function renderVertraege() {
   if (!visibleIds().length) return `<section class="panel"><h2>Vertrag buchen</h2><p class="empty">Keine Kampagne ausgewählt.</p></section>`;
   const datum = defaultDatum();
   return `
-    <section class="panel">
+    <div class="contracts">
+    <section class="panel book-sheet" data-spot="buchen">
       <h2>Vertrag buchen</h2>
       <form id="book-form" class="book-form">
         <label>Datum <input type="date" name="datum" required value="${datum}"></label>
@@ -817,7 +848,8 @@ function renderVertraege() {
     <section class="panel">
       <h2>Alle Verträge</h2>
       <div id="all-contracts" class="all-contracts">${allContractsHtml()}</div>
-    </section>`;
+    </section>
+    </div>`;
 }
 
 function groupOptions(selected) {
@@ -1119,7 +1151,7 @@ function renderProfile() {
   const profile = state.profile;
   const draft = { selected: profile.selected_groups, mains: profile.main_groups };
   return `
-    <form id="profile-form" class="panel profile-form">
+    <form id="profile-form" class="panel profile-form" data-spot="profil">
       <h2>Profil</h2>
       <label>Vorname <input name="vorname" maxlength="40" required value="${esc(profile.vorname)}" autocomplete="given-name"></label>
       <label>Nachname <input name="nachname" maxlength="40" required value="${esc(profile.nachname)}" autocomplete="family-name"></label>
@@ -1128,6 +1160,7 @@ function renderProfile() {
       <label>Ziel pro Monat <input name="ziel_stunden_monat" inputmode="decimal" value="${esc(formatNum(profile.ziel_stunden_monat, 0))}"></label>
       <h2>Kampagnen</h2>
       <div class="camps">${campaignEditor(draft)}</div>
+      <button type="button" class="ghost" data-action="start-tour">Anleitung</button>
     </form>`;
 }
 
@@ -1286,9 +1319,73 @@ function welcomeKey() {
   return `provisionsdesk.welcome.${state.userId || "demo"}`;
 }
 
+const TOUR = [
+  { view: "uebersicht", spot: "hero", title: "Übersicht", body: "Startseite des Monats. Oben die aktuelle Provision und das Stunden-Brutto, darunter nur die Kampagnen aus dem Profil." },
+  { view: "uebersicht", spot: "cards", title: "Kampagnen", body: "Jede Karte bleibt für sich. Bestand, Zahn Kalt, Sterbe Kalt und Lead werden nie zusammengerechnet." },
+  { view: "uebersicht", spot: "jb", title: "JB-Stufen", body: "JB POS ist die Summe der Monatsbeiträge mal 12, geteilt durch die Nettos. Die Marken zeigen, welcher Betrag zur nächsten Stufe fehlt." },
+  { view: "uebersicht", spot: "nettos", title: "Nettos und Ziel", body: "Nettos sind die abgeschlossenen Gespräche. Nettos je Stunde wird mit der Quote verglichen, nicht mit der Zahl der Verträge." },
+  { view: "vertraege", spot: "buchen", title: "Vertrag buchen", body: "Der Betrag rechnet die Gruppe sofort neu. Die Vorschau ist die Differenz der aktuellen Provision, nicht der alte Satz." },
+  { view: "provision", spot: "provision", title: "Provision", body: "Eine Seite für alle gewählten Kampagnen: JB, Nettos und der Euro-Betrag, der bei erfüllter Freigabe zählt." },
+  { view: "stunden", spot: "stunden", title: "Stunden und Lohn", body: "Tageswerte je Kampagne plus Krankheitsstunden. Das Brutto ist nur die bezahlten Stunden mal Stundenlohn." },
+  { view: "uebersicht", spot: "freigabe", title: "Freigabe", body: "Frei heißt, die Quote steht und das JB die erste Stufe erreicht. Offen heißt, Quote oder Stufe fehlen. Darunter ist die Provision 0." },
+  { view: "regelwerk", spot: "regeln", title: "Regelwerk", body: "Alle Sätze und Grenzen stehen nur hier. Die anderen Seiten bleiben ohne Fußnoten." },
+  { view: "profil", spot: "nav-profil", title: "Profil", body: "Name, Lohn, Ziele und Kampagnen. Eine neue Kampagne wird hier angehakt. Die Anleitung lässt sich jederzeit neu öffnen." },
+  { view: "uebersicht", spot: "autosave", title: "Autosave", body: "Es gibt keinen Speichern-Knopf. Der Status heißt Gespeichert, Speichert… oder Offline – wird nachgeholt." },
+];
+
+function tourKey() {
+  return `provisionsdesk.tour.${state.userId || "demo"}`;
+}
+
+function startTour() {
+  state.touring = true;
+  state.tour = 0;
+  document.body.classList.add("is-tour");
+  document.getElementById("welcome").hidden = true;
+  showTour();
+}
+
+function showTour() {
+  const step = TOUR[state.tour];
+  state.view = step.view;
+  renderView();
+  document.querySelectorAll(".is-spot").forEach((node) => node.classList.remove("is-spot"));
+  document.querySelectorAll(`[data-spot="${step.spot}"]`).forEach((node) => node.classList.add("is-spot"));
+  const box = document.getElementById("tour");
+  box.hidden = false;
+  document.getElementById("tour-progress").textContent = `${state.tour + 1} / ${TOUR.length}`;
+  document.getElementById("tour-title").textContent = step.title;
+  document.getElementById("tour-body").textContent = step.body;
+  document.getElementById("tour-next").textContent = state.tour === TOUR.length - 1 ? "Fertig" : "Weiter";
+}
+
+function nextTour() {
+  if (state.tour >= TOUR.length - 1) endTour();
+  else {
+    state.tour += 1;
+    showTour();
+  }
+}
+
+function endTour() {
+  localStorage.setItem(tourKey(), "1");
+  state.touring = false;
+  state.tour = null;
+  document.body.classList.remove("is-tour");
+  document.getElementById("tour").hidden = true;
+  document.querySelectorAll(".is-spot").forEach((node) => node.classList.remove("is-spot"));
+  state.view = "uebersicht";
+  renderView();
+}
+
 function maybeWelcome() {
   const modal = document.getElementById("welcome");
-  if (!modal || state.profile.onboarded === false || sessionStorage.getItem(welcomeKey()) || !modal.hidden) return;
+  if (!modal || state.touring || state.profile.onboarded === false) return;
+  if (!localStorage.getItem(tourKey())) {
+    startTour();
+    return;
+  }
+  if (sessionStorage.getItem(welcomeKey()) || !modal.hidden) return;
   const calc = currentCalc();
   const mains = state.profile.main_groups.length ? state.profile.main_groups : visibleIds();
   document.getElementById("welcome-title").textContent = greeting();
@@ -1316,7 +1413,7 @@ function dismissWelcome() {
 
 function renderRules() {
   return `
-    <article class="rules">
+    <article class="rules" data-spot="regeln">
       <h2>Regelwerk</h2>
       <section>
         <h3>Gruppen</h3>

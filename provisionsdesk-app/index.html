@@ -4,20 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#0c1218">
+  <meta name="theme-color" content="#090909">
   <title>Provisionsdesk</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
   <div id="auth">
     <section class="auth-card">
       <p class="brand-mark" aria-hidden="true"></p>
-      <h1>Provisionsdesk</h1>
-      <p class="lede">Ein Link für alle. Jede Person sieht nur die eigenen Zahlen.</p>
+      <p class="kicker">Provisionsdesk</p>
+      <h1>Anmeldung</h1>
+      <p class="lede">Ein Zugang. Getrennte Daten.</p>
       <p id="config-hint" class="banner" hidden>In config.js fehlen noch SUPABASE_URL und SUPABASE_ANON_KEY. Bis dahin bleibt die Demo auf diesem Gerät.</p>
       <p id="auth-info" class="banner" hidden></p>
       <p id="auth-error" class="banner is-bad" hidden></p>
@@ -57,34 +58,40 @@
   </div>
 
   <div id="app" hidden>
-    <header class="top">
-      <div class="brand">
+    <aside class="sidebar" id="sidebar">
+      <div class="side-brand">
         <span class="brand-mark" aria-hidden="true"></span>
-        <div>
-          <strong>Provisionsdesk</strong>
-          <span id="who"></span>
-        </div>
+        <span class="label">Provisionsdesk</span>
       </div>
-      <div class="month-switch">
-        <button type="button" data-month="-1" aria-label="Vorheriger Monat">‹</button>
-        <span id="month-label"></span>
-        <button type="button" data-month="1" aria-label="Nächster Monat">›</button>
-      </div>
-      <div class="top-actions">
-        <span id="mode-badge" class="badge" hidden>Demo</span>
-        <p id="save-status" aria-live="polite">Gespeichert</p>
-        <button type="button" id="logout-btn" class="ghost">Abmelden</button>
-      </div>
-      <nav class="tabs" aria-label="Bereiche">
-        <button type="button" data-view="uebersicht">Übersicht</button>
-        <button type="button" data-view="vertraege">Verträge</button>
-        <button type="button" data-view="stunden">Stunden</button>
-        <button type="button" data-view="provision">Provision</button>
-        <button type="button" data-view="regelwerk">Regelwerk</button>
-        <button type="button" data-view="profil">Profil</button>
+      <nav aria-label="Bereiche">
+        <button type="button" data-view="uebersicht" data-spot="uebersicht"><span class="code">01</span><span class="label">Übersicht</span></button>
+        <button type="button" data-view="vertraege" data-spot="nav-buchen"><span class="code">02</span><span class="label">Verträge</span></button>
+        <button type="button" data-view="stunden" data-spot="nav-stunden"><span class="code">03</span><span class="label">Stunden</span></button>
+        <button type="button" data-view="provision" data-spot="nav-provision"><span class="code">04</span><span class="label">Provision</span></button>
+        <button type="button" data-view="regelwerk" data-spot="nav-regeln"><span class="code">05</span><span class="label">Regelwerk</span></button>
+        <button type="button" data-view="profil" data-spot="nav-profil"><span class="code">06</span><span class="label">Profil</span></button>
       </nav>
-    </header>
-    <main id="view"></main>
+      <div class="side-foot">
+        <button type="button" id="tour-open" class="ghost"><span class="code">?</span><span class="label">Anleitung</span></button>
+        <button type="button" id="collapse-btn" class="ghost" aria-label="Seitenleiste einklappen"><span class="code">≡</span><span class="label">Einklappen</span></button>
+        <button type="button" id="logout-btn" class="ghost"><span class="code">×</span><span class="label">Abmelden</span></button>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="top">
+        <div class="month-switch" data-spot="month">
+          <button type="button" data-month="-1" aria-label="Vorheriger Monat">←</button>
+          <span id="month-label"></span>
+          <button type="button" data-month="1" aria-label="Nächster Monat">→</button>
+        </div>
+        <p id="who"></p>
+        <div class="top-actions">
+          <span id="mode-badge" class="badge" hidden>Demo</span>
+          <p id="save-status" data-spot="autosave" aria-live="polite">Gespeichert</p>
+        </div>
+      </header>
+      <main id="view"></main>
+    </div>
     <nav class="dock" aria-label="Bereiche">
       <button type="button" data-view="uebersicht">Übersicht</button>
       <button type="button" data-view="vertraege">Verträge</button>
@@ -95,15 +102,27 @@
     <div id="more" class="sheet" hidden>
       <button type="button" data-view="regelwerk">Regelwerk</button>
       <button type="button" data-view="profil">Profil</button>
+      <button type="button" id="tour-open-mobile">Anleitung</button>
     </div>
   </div>
 
   <div id="welcome" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
-      <p class="kicker" id="welcome-kicker">Willkommen</p>
+      <p class="kicker" id="welcome-kicker">Sitzung</p>
       <h2 id="welcome-title"></h2>
       <div id="welcome-body"></div>
-      <button type="button" id="welcome-close">Weiter</button>
+      <button type="button" id="welcome-close">Schließen</button>
+    </div>
+  </div>
+  <div id="tour" class="tour" hidden>
+    <div class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+      <p class="kicker" id="tour-progress"></p>
+      <h2 id="tour-title"></h2>
+      <p id="tour-body"></p>
+      <div class="tour-nav">
+        <button type="button" id="tour-skip" class="ghost">Überspringen</button>
+        <button type="button" id="tour-next">Weiter</button>
+      </div>
     </div>
   </div>
   <div id="delta-pop" class="delta-pop" hidden></div>
