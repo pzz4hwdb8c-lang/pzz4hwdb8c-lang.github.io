@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0e6a56">
+  <title>Provisionsdesk</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="auth">
+    <section class="auth-card">
+      <p class="brand-mark" aria-hidden="true"></p>
+      <h1>Provisionsdesk</h1>
+      <p class="lede">Ein Link für alle. Jede Person sieht nur die eigenen Zahlen.</p>
+      <p id="config-hint" class="banner" hidden>In config.js fehlen noch SUPABASE_URL und SUPABASE_ANON_KEY. Bis dahin bleibt die Demo auf diesem Gerät.</p>
+      <p id="auth-info" class="banner" hidden></p>
+      <p id="auth-error" class="banner is-bad" hidden></p>
+
+      <form id="form-login" data-auth-panel="login">
+        <label>E-Mail <input name="email" type="email" autocomplete="username" required data-auth-field></label>
+        <label>Passwort <input name="password" type="password" autocomplete="current-password" minlength="8" required data-auth-field></label>
+        <button type="submit" data-auth-field>Anmelden</button>
+        <p class="auth-links">
+          <button type="button" data-panel="signup">Konto erstellen</button>
+          <button type="button" data-panel="forgot">Passwort vergessen</button>
+        </p>
+      </form>
+
+      <form id="form-signup" data-auth-panel="signup" hidden>
+        <label>E-Mail <input name="email" type="email" autocomplete="username" required data-auth-field></label>
+        <label>Passwort <input name="password" type="password" autocomplete="new-password" minlength="8" required data-auth-field></label>
+        <label>Passwort wiederholen <input name="password2" type="password" autocomplete="new-password" minlength="8" required data-auth-field></label>
+        <button type="submit" data-auth-field>Konto erstellen</button>
+        <p class="auth-links"><button type="button" data-panel="login">Zur Anmeldung</button></p>
+      </form>
+
+      <form id="form-forgot" data-auth-panel="forgot" hidden>
+        <label>E-Mail <input name="email" type="email" autocomplete="username" required data-auth-field></label>
+        <button type="submit" data-auth-field>Link senden</button>
+        <p class="auth-links"><button type="button" data-panel="login">Zur Anmeldung</button></p>
+      </form>
+
+      <form id="form-recovery" data-auth-panel="recovery" hidden>
+        <h2>Neues Passwort</h2>
+        <label>Neues Passwort <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+        <button type="submit">Passwort speichern</button>
+      </form>
+
+      <button type="button" id="demo-btn" class="ghost">Lokal ansehen</button>
+    </section>
+  </div>
+
+  <div id="app" hidden>
+    <header class="top">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <strong>Provisionsdesk</strong>
+          <span id="who"></span>
+        </div>
+      </div>
+      <div class="month-switch">
+        <button type="button" data-month="-1" aria-label="Vorheriger Monat">‹</button>
+        <span id="month-label"></span>
+        <button type="button" data-month="1" aria-label="Nächster Monat">›</button>
+      </div>
+      <div class="top-actions">
+        <span id="mode-badge" class="badge" hidden>Demo</span>
+        <p id="save-status" aria-live="polite">Gespeichert</p>
+        <button type="button" id="logout-btn" class="ghost">Abmelden</button>
+      </div>
+      <nav class="tabs" aria-label="Bereiche">
+        <button type="button" data-view="uebersicht">Übersicht</button>
+        <button type="button" data-view="vertraege">Verträge</button>
+        <button type="button" data-view="stunden">Stunden</button>
+        <button type="button" data-view="provision">Provision</button>
+        <button type="button" data-view="regelwerk">Regelwerk</button>
+        <button type="button" data-view="profil">Profil</button>
+      </nav>
+    </header>
+    <main id="view"></main>
+    <nav class="dock" aria-label="Bereiche">
+      <button type="button" data-view="uebersicht">Übersicht</button>
+      <button type="button" data-view="vertraege">Verträge</button>
+      <button type="button" data-view="stunden">Stunden</button>
+      <button type="button" data-view="provision">Provision</button>
+      <button type="button" id="more-btn" aria-expanded="false">Mehr</button>
+    </nav>
+    <div id="more" class="sheet" hidden>
+      <button type="button" data-view="regelwerk">Regelwerk</button>
+      <button type="button" data-view="profil">Profil</button>
+    </div>
+  </div>
+
+  <div id="delta-pop" class="delta-pop" hidden></div>
+  <div id="undo" class="undo" hidden>
+    <span>Vertrag gelöscht</span>
+    <button type="button" id="undo-btn">Rückgängig</button>
+  </div>
+  <div id="live" class="sr-only" aria-live="polite"></div>
+  <script src="config.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
