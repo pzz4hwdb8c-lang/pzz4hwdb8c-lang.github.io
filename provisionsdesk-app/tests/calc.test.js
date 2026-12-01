@@ -28,9 +28,8 @@ function month(extra = {}) {
   });
 }
 
-test("Staffelgrenzen 9, 10 und 11", () => {
-  const tiers = GROUP_RULES.bestand.tiers;
-  const cases = [
+test("Staffelgrenzen Bestand, Zahn Kalt und Sterbe Kalt", () => {
+  const bestand = [
     [8.999, 0],
     [9, 5],
     [9.999, 5],
@@ -39,14 +38,37 @@ test("Staffelgrenzen 9, 10 und 11", () => {
     [11, 15],
     [11.001, 20],
   ];
-  for (const [jb, euro] of cases) {
-    assert.equal(bandAmount(jb, tiers), euro, `JB ${jb}`);
-    assert.equal(bandAmount(jb, GROUP_RULES.zahn_kalt.tiers), euro);
-    assert.equal(bandAmount(jb, GROUP_RULES.sterbe_kalt.tiers), euro);
+  for (const [jb, euro] of bestand) {
+    assert.equal(bandAmount(jb, GROUP_RULES.bestand.tiers, 9), euro, `Bestand ${jb}`);
   }
-  assert.equal(bandAmount(null, tiers), 0);
+  const zahn = [
+    [8.999, 0],
+    [9, 10],
+    [9.999, 10],
+    [10, 15],
+    [11, 15],
+    [11.001, 20],
+  ];
+  for (const [jb, euro] of zahn) {
+    assert.equal(bandAmount(jb, GROUP_RULES.zahn_kalt.tiers, 9), euro, `Zahn ${jb}`);
+  }
+  const sterbe = [
+    [9.999, 0],
+    [10, 10],
+    [10.999, 10],
+    [11, 15],
+    [12, 15],
+    [12.001, 20],
+  ];
+  for (const [jb, euro] of sterbe) {
+    assert.equal(bandAmount(jb, GROUP_RULES.sterbe_kalt.tiers, 10), euro, `Sterbe Kalt ${jb}`);
+  }
+  assert.equal(bandAmount(null, GROUP_RULES.bestand.tiers), 0);
   assert.notEqual(GROUP_RULES.bestand.tiers, GROUP_RULES.zahn_kalt.tiers);
   assert.notEqual(GROUP_RULES.zahn_kalt.tiers, GROUP_RULES.sterbe_kalt.tiers);
+  assert.deepEqual(GROUP_RULES.zahn_kalt.milestones.map((step) => step.label), ["JB 9", "JB 10", "JB 11"]);
+  assert.deepEqual(GROUP_RULES.sterbe_kalt.milestones.map((step) => step.label), ["JB 10", "JB 11", "JB 12"]);
+  assert.equal(GROUP_RULES.sterbe_kalt.milestones.at(-1).strict, true);
   assert.equal(bandAmount(9, [{ min: 9, max: 10, amount: 7 }]), 7);
   assert.equal(bandAmount(9, GROUP_RULES.bestand.tiers), 5);
 });
@@ -119,6 +141,50 @@ test("Zahn Kalt verlangt 9 Nettos je Stunde, Bestand 8", () => {
   assert.equal(result.groups.zahn_kalt.missingNettos, 1);
   assert.equal(GROUP_RULES.zahn_kalt.subtitle, "Zahn + Zahn Neu");
   assert.equal(GROUP_RULES.sterbe_kalt.subtitle, "Sterbegeld Kalt + Sterbegeld Kalt Neu");
+});
+
+test("Zahn Kalt zahlt 10 € ab JB 9, Sterbe Kalt erst ab JB 10", () => {
+  const at = (gruppe, beitrag) =>
+    month({
+      daily: [{ datum: "2026-03-02", gruppe, nettos: 12, stunden: 1 }],
+      contracts: [{ id: "a", datum: "2026-03-02", gruppe, typ: "kalt", monatsbeitrag: beitrag }],
+    }).groups[gruppe];
+
+  assert.equal(at("zahn_kalt", 8.99).provision, 0);
+  assert.equal(at("zahn_kalt", 8.99).offen, true);
+  assert.equal(at("zahn_kalt", 9).provision, 10);
+  assert.equal(at("zahn_kalt", 9).offen, false);
+  assert.equal(at("zahn_kalt", 9.5).provision, 10);
+  assert.equal(at("zahn_kalt", 10).provision, 15);
+  assert.equal(at("zahn_kalt", 11).provision, 15);
+  assert.equal(at("zahn_kalt", 11).milestones.find((step) => step.label === "JB 11").reached, false);
+  assert.equal(at("zahn_kalt", 11.02).provision, 20);
+  assert.equal(at("zahn_kalt", 11.02).milestones.find((step) => step.label === "JB 11").reached, true);
+
+  const below = at("sterbe_kalt", 9.5);
+  assert.equal(below.jb, 9.5);
+  assert.equal(below.provision, 0);
+  assert.equal(below.offen, true);
+  assert.equal(below.freigabe, false);
+  assert.equal(at("sterbe_kalt", 10).provision, 10);
+  assert.equal(at("sterbe_kalt", 10).offen, false);
+  assert.equal(at("sterbe_kalt", 10.99).jb, 10.99);
+  assert.equal(at("sterbe_kalt", 10.99).provision, 10);
+  assert.equal(at("sterbe_kalt", 11).provision, 15);
+  assert.equal(at("sterbe_kalt", 12).provision, 15);
+  assert.equal(at("sterbe_kalt", 12).milestones.find((step) => step.label === "JB 12").reached, false);
+  assert.equal(at("sterbe_kalt", 12).milestones.find((step) => step.label === "JB 12").missing, 0.01);
+  assert.equal(at("sterbe_kalt", 12.02).provision, 20);
+  assert.equal(at("sterbe_kalt", 12.02).milestones.find((step) => step.label === "JB 12").reached, true);
+
+  const quotaMiss = month({
+    daily: [{ datum: "2026-03-02", gruppe: "sterbe_kalt", nettos: 12, stunden: 2 }],
+    contracts: [{ id: "s", datum: "2026-03-02", gruppe: "sterbe_kalt", typ: "kalt", monatsbeitrag: 13 }],
+  }).groups.sterbe_kalt;
+  assert.ok(quotaMiss.jb > 12);
+  assert.equal(quotaMiss.nettosProStunde, 6);
+  assert.equal(quotaMiss.offen, true);
+  assert.equal(quotaMiss.provision, 0);
 });
 
 test("Delta von JB 10,9 über 11 bewertet alle Verträge neu mit 20 €", () => {

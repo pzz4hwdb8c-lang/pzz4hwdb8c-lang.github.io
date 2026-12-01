@@ -1001,12 +1001,13 @@ function renderRules() {
       <section>
         <h3>JB POS</h3>
         <p>JB POS = Summe der Monatsbeiträge × 12 ÷ Nettos der Gruppe. Die Anzeige ist eine Zahl, zum Beispiel 10,9 JB POS.</p>
-        <p>Die Meilensteine JB 9 und JB 10 gelten ab dem Wert. JB 11 gilt erst knapp darüber. Der fehlende Betrag ist Ziel × Nettos ÷ 12 minus die bisherige Summe.</p>
+        <p>Bestand und Zahn Kalt zeigen die Meilensteine JB 9, JB 10 und JB 11. Sterbe Kalt zeigt JB 10, JB 11 und JB 12. Die unteren Meilensteine gelten ab dem Wert, der oberste erst knapp darüber. Der fehlende Betrag ist Ziel × Nettos ÷ 12 minus die bisherige Summe.</p>
       </section>
       <section>
         <h3>Provision</h3>
-        <p>Unter JB 9 ist die Provision der Gruppe 0 €.</p>
-        <p>Bestand, Zahn Kalt und Sterbe Kalt je Vertrag: ab 9 bis unter 10 sind es 5 €, ab 10 bis einschließlich 11 sind es 15 €, über 11 sind es 20 €. Die Staffeln liegen je Gruppe in GROUP_RULES und können getrennt geändert werden.</p>
+        <p>Bestand je Vertrag: unter 9 ist 0 €, ab 9 bis unter 10 sind es 5 €, ab 10 bis einschließlich 11 sind es 15 €, über 11 sind es 20 €.</p>
+        <p>Zahn Kalt je Vertrag: unter 9 ist 0 €, ab 9 bis unter 10 sind es 10 €, ab 10 bis einschließlich 11 sind es 15 €, über 11 sind es 20 €.</p>
+        <p>Sterbe Kalt je Vertrag: unter 10 ist 0 €, ab 10 bis unter 11 sind es 10 €, ab 11 bis einschließlich 12 sind es 15 €, über 12 sind es 20 €.</p>
         <p>Lead zahlt 5 € je Vertrag, sobald das Lead-JB über 60 liegt. Darunter ist die Provision 0 €.</p>
         <p>Die aktuelle Provision ist diese Summe nur für Gruppen mit Freigabe. Ohne Freigabe bleibt die Gruppe bei 0 €.</p>
       </section>
@@ -1016,8 +1017,8 @@ function renderRules() {
       </section>
       <section>
         <h3>Freigabe</h3>
-        <p>Bestand: JB mindestens 9 und mindestens 8 Nettos je Bestand-Stunde. Zahn Kalt und Sterbe Kalt: JB mindestens 9 und mindestens 9 Nettos je Stunde der Gruppe. Lead: JB über 60.</p>
-        <p>Der Status „offen“ steht nur, wenn die Nettos-Quote fehlt oder das JB unter 9 liegt. Lead hat keine Nettos-Quote, dort steht „offen“ nur bei JB unter 9.</p>
+        <p>Bestand: JB mindestens 9 und mindestens 8 Nettos je Bestand-Stunde. Zahn Kalt: JB mindestens 9 und mindestens 9 Nettos je Stunde. Sterbe Kalt: JB mindestens 10 und mindestens 9 Nettos je Stunde. Lead: JB über 60.</p>
+        <p>Der Status „offen“ steht nur, wenn die Nettos-Quote fehlt oder das JB unter der ersten Stufe der Gruppe liegt: Bestand und Zahn Kalt unter 9, Sterbe Kalt unter 10. Lead hat keine Nettos-Quote, dort steht „offen“ nur bei JB unter 9.</p>
         <p>Neben der Freigabe stehen die Anzahl der Verträge und die Provision der Gruppe. Nettos und Verträge sind getrennte Eingaben: das JB teilt die Beitragssumme durch die Nettos, nicht durch die Anzahl der Verträge.</p>
       </section>
       <section>
