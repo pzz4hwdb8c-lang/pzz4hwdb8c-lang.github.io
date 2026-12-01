@@ -33,6 +33,33 @@ export function usernameFromEmail(email) {
  * Passwort vergessen. Heute nur der Hinweis.
  * Später kann diese Funktion einen E-Mail-Versand zurückgeben, ohne den Aufrufer zu ändern.
  */
+export const ONLINE_WINDOW_MS = 3 * 60 * 1000;
+
+function berlinDay(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Berlin",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+export function isOnlineNow(lastSeen, now = Date.now()) {
+  if (!lastSeen) return false;
+  const seen = new Date(lastSeen).getTime();
+  if (!Number.isFinite(seen)) return false;
+  const age = now - seen;
+  return age >= 0 && age < ONLINE_WINDOW_MS;
+}
+
+export function isActiveToday(lastSeen, lastSignIn, now = Date.now()) {
+  const today = berlinDay(now);
+  if (!today) return false;
+  return berlinDay(lastSeen) === today || berlinDay(lastSignIn) === today;
+}
+
 export function passwordHelp() {
   return {
     title: "Passwort vergessen?",

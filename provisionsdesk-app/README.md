@@ -28,7 +28,7 @@ Ohne ausgefüllte `config.js` gibt es „Lokal ansehen“. Das bleibt auf diesem
 
 Kampagnenauswahl für ein schon laufendes Projekt: `supabase/migrations/20261201103000_campaigns.sql` im SQL-Editor ausführen.
 
-Zugänge: `supabase/migrations/20261201160000_admin_access.sql`, danach die Function `supabase/functions/admin-access`.
+Zugänge: `supabase/migrations/20261201160000_admin_access.sql` und `supabase/migrations/20261201170000_presence_and_start_passwords.sql`, danach die Function `supabase/functions/admin-access`. Die Oberfläche braucht nur GitHub Pages und Supabase.
 
 Die ausformulierten Regeln stehen in der App unter Regelwerk. Die Staffeln je Gruppe stehen an einer Stelle: `GROUP_RULES` in `js/calc.js`.
 

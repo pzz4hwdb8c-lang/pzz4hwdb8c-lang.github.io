@@ -376,6 +376,24 @@ body.is-collapsed .label { display: none; }
 .rules h3 { margin: 0 0 8px; font-weight: 400; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; }
 .rules p { margin: 0 0 8px; line-height: 1.55; color: #c8c8cc; font-weight: 300; }
 .profile-form { padding: 18px; }
+.day-form { display: grid; gap: 14px; }
+.day-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.day-group { border: 1px solid var(--line); margin: 0; padding: 12px; display: grid; gap: 10px; }
+.day-group legend { padding: 0 4px; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.day-board { display: grid; gap: 8px; margin-top: 12px; }
+.day-line { border: 1px solid var(--line); padding: 12px; display: grid; gap: 6px; }
+.day-line header, .day-line h3 { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin: 0; font-weight: 400; font-size: 1rem; }
+.totals { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 0 0 8px; }
+.totals p { margin: 0; display: grid; gap: 2px; min-width: 6rem; }
+.totals span { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.kpi-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kpi-row p { margin: 0; border: 1px solid var(--line); padding: 12px; display: grid; gap: 4px; }
+.kpi-row span { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.kpi-row strong { font-size: 1.6rem; }
+.table-scroll { overflow: auto; border: 1px solid var(--line); }
+.user-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.user-table th, .user-table td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 10px; vertical-align: top; white-space: nowrap; }
+.user-table th { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
 .access-list { display: grid; gap: 8px; margin-top: 8px; }
 .access-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; border: 1px solid var(--line); padding: 12px; }
 .access-row h3 { margin: 0; font-weight: 400; }
@@ -461,7 +479,8 @@ body.is-collapsed .label { display: none; }
 @media (max-width: 959px) {
   .sidebar { display: none; }
   .bento, .jb-grid, .prov-list, .gcard, .chart-grid, .contracts, .chart-card--split, .welcome-grid { grid-template-columns: 1fr; }
-  .access-row { flex-direction: column; align-items: stretch; }
+  .access-row, .day-line header { flex-direction: column; align-items: stretch; }
+  .kpi-row { grid-template-columns: 1fr; }
   .top { flex-wrap: wrap; padding: 10px 14px; }
   #who { order: 3; width: 100%; }
   .dock {

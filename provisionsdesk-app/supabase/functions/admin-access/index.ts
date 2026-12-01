@@ -80,14 +80,21 @@ async function accounts(admin) {
     users.push(...(data.users ?? []));
     if ((data.users ?? []).length < 200) break;
   }
-  const { data: profiles, error } = await admin.from("profiles").select("id, username, vorname, nachname, is_admin");
+  const { data: profiles, error } = await admin
+    .from("profiles")
+    .select("id, username, vorname, nachname, is_admin, must_change_password, onboarded, selected_groups, last_seen_at");
   if (error) throw new Error("Die Zugänge konnten nicht geladen werden.");
+  const { data: issued, error: issuedError } = await admin.from("issued_passwords").select("user_id, password");
+  if (issuedError) throw new Error("Die Zugänge konnten nicht geladen werden.");
   const byId = new Map((profiles ?? []).map((row) => [row.id, row]));
+  const secrets = new Map((issued ?? []).map((row) => [row.user_id, row.password]));
+  const now = Date.now();
   return users.map((user) => {
     const profile = byId.get(user.id) ?? {};
     const email = String(user.email ?? "").toLowerCase();
     const username = profile.username || (email.endsWith(`@${DOMAIN}`) ? email.slice(0, -(DOMAIN.length + 1)) : email);
-    const banned = user.banned_until ? new Date(user.banned_until).getTime() > Date.now() : false;
+    const banned = user.banned_until ? new Date(user.banned_until).getTime() > now : false;
+    const mustChange = profile.must_change_password === true;
     return {
       id: user.id,
       username,
@@ -95,8 +102,42 @@ async function accounts(admin) {
       nachname: profile.nachname ?? "",
       isAdmin: profile.is_admin === true,
       locked: banned,
+      mustChangePassword: mustChange,
+      onboarded: profile.onboarded === true,
+      campaigns: Array.isArray(profile.selected_groups) ? profile.selected_groups : [],
+      createdAt: user.created_at ?? null,
+      lastSignInAt: user.last_sign_in_at ?? null,
+      lastSeenAt: profile.last_seen_at ?? null,
+      online: seenRecently(profile.last_seen_at, now),
+      activeToday: activeOnBerlinDay(profile.last_seen_at, user.last_sign_in_at, now),
+      startPassword: mustChange ? secrets.get(user.id) ?? null : null,
     };
   });
+}
+
+function seenRecently(lastSeen, now) {
+  if (!lastSeen) return false;
+  const seen = new Date(lastSeen).getTime();
+  if (!Number.isFinite(seen)) return false;
+  const age = now - seen;
+  return age >= 0 && age < 3 * 60 * 1000;
+}
+
+function berlinDay(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Berlin",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+function activeOnBerlinDay(lastSeen, lastSignIn, now) {
+  const today = berlinDay(now);
+  if (!today) return false;
+  return berlinDay(lastSeen) === today || berlinDay(lastSignIn) === today;
 }
 
 async function createAccount(admin, body) {
@@ -129,6 +170,8 @@ async function createAccount(admin, body) {
     onboarded: false,
   });
   if (profileError) throw new Error("Der Zugang ist angelegt, das Profil aber nicht.");
+  const { error: secretError } = await admin.from("issued_passwords").upsert({ user_id: data.user.id, password: start });
+  if (secretError) throw new Error("Das Startpasswort konnte nicht hinterlegt werden.");
   return { account: { id: data.user.id, username, vorname, nachname }, password: start };
 }
 
@@ -138,6 +181,8 @@ async function resetPassword(admin, callerId, userId) {
   const { error } = await admin.auth.admin.updateUserById(userId, { password: start });
   if (error) throw new Error("Das Passwort konnte nicht gesetzt werden.");
   await admin.from("profiles").update({ must_change_password: true }).eq("id", userId);
+  const { error: secretError } = await admin.from("issued_passwords").upsert({ user_id: userId, password: start });
+  if (secretError) throw new Error("Das neue Passwort konnte nicht hinterlegt werden.");
   return { userId, password: start };
 }
 

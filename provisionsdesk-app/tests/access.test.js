@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { loginEmail, passwordHelp, usernameError, usernameFromEmail } from "../js/access.js";
+import { isActiveToday, isOnlineNow, loginEmail, passwordHelp, usernameError, usernameFromEmail } from "../js/access.js";
 
 test("Benutzername wird auf die interne Adresse abgebildet", () => {
   assert.equal(loginEmail("  Raheem.Kosoko "), "raheem.kosoko@provisionsdesk.app");
@@ -24,5 +24,16 @@ test("die Admin-Funktion liest keine Vertragsdaten und prüft is_admin", () => {
   assert.equal(source.includes("daily_entries"), false);
   assert.equal(source.includes("sick_hours"), false);
   assert.equal(source.includes("is_admin"), true);
+  assert.equal(source.includes("issued_passwords"), true);
   assert.equal(source.includes("SUPABASE_SERVICE_ROLE_KEY"), true);
+});
+
+test("online ist unter drei Minuten, heute gilt die Berliner Tagesgrenze", () => {
+  const now = Date.parse("2026-12-01T15:00:00Z");
+  assert.equal(isOnlineNow("2026-12-01T14:58:00Z", now), true);
+  assert.equal(isOnlineNow("2026-12-01T14:56:00Z", now), false);
+  assert.equal(isOnlineNow(null, now), false);
+  assert.equal(isActiveToday("2026-12-01T00:30:00Z", null, now), true);
+  assert.equal(isActiveToday("2026-11-30T21:30:00Z", null, now), false);
+  assert.equal(isActiveToday(null, "2026-12-01T08:00:00Z", now), true);
 });
