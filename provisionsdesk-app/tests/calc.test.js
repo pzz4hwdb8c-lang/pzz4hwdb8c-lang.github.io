@@ -12,7 +12,8 @@ import {
   priceContract,
   provisionDelta,
 } from "../js/calc.js";
-import { formatJb, formatSignedEuro } from "../js/format.js";
+import { readCampaigns, orderGroups } from "../js/campaigns.js";
+import { berlinParts, formatJb, formatSignedEuro } from "../js/format.js";
 
 const profile = { stundenlohn: 13.9, ziel_stunden_woche: 35, ziel_stunden_monat: 140 };
 
@@ -398,4 +399,37 @@ test("Beitrag bis zum Meilenstein und fehlende Nettos", () => {
   assert.equal(formatJb(10.9).includes("%"), false);
   assert.equal(formatSignedEuro(70).replace(/\s/g, " "), "+ 70,00 €");
   assert.equal(formatSignedEuro(-10).replace(/\s/g, " "), "− 10,00 €");
+});
+
+test("Profil ohne Name und ohne Onboarding rechnet den geladenen Dezember", () => {
+  const campaigns = readCampaigns({
+    onboarded: false,
+    vorname: "",
+    nachname: "",
+    main_group: null,
+    main_groups: [],
+    selected_groups: ["lead", "bestand", "zahn_kalt", "sterbe_kalt"],
+  });
+  assert.equal(campaigns.onboarded, false);
+  assert.deepEqual(orderGroups(campaigns.selected_groups, campaigns.main_groups), ["bestand", "zahn_kalt", "sterbe_kalt", "lead"]);
+  const result = calculateMonth({
+    profile: { stundenlohn: "13.90", ...campaigns },
+    year: 2026,
+    month: 12,
+    contracts: [{ datum: "2026-12-01", gruppe: "bestand", typ: "cross_sell", monatsbeitrag: "29.00" }],
+    daily: [{ datum: "2026-12-01", gruppe: "bestand", nettos: "20", stunden: "6.00" }],
+    sick: [],
+  });
+  assert.equal(result.groups.bestand.nettos, 20);
+  assert.equal(result.groups.bestand.stunden, 6);
+  assert.ok(Math.abs(result.groups.bestand.jb - 17.4) < 1e-9);
+  assert.equal(result.groups.bestand.freigabe, false);
+  assert.equal(result.groups.bestand.provision, 0);
+  assert.equal(result.provision, 0);
+  assert.equal(result.paidHours, 6);
+  assert.equal(result.stundenBrutto, 83.4);
+  const berlin = berlinParts(new Date("2026-12-01T23:30:00Z"));
+  assert.equal(berlin.year, 2026);
+  assert.equal(berlin.month, 12);
+  assert.equal(berlin.day, 2);
 });

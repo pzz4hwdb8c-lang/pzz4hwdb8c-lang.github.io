@@ -41,6 +41,17 @@ export function formatHours(value) {
   return `${formatNum(value, 2)} h`;
 }
 
+export function berlinParts(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Berlin",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const pick = (type) => Number(parts.find((part) => part.type === type)?.value);
+  return { year: pick("year"), month: pick("month"), day: pick("day") };
+}
+
 export function monthLabel(year, month) {
   const date = new Date(Date.UTC(year, month - 1, 1));
   const label = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(date);
