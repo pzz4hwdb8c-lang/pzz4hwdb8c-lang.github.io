@@ -24,27 +24,10 @@
       <p id="auth-error" class="banner is-bad" hidden></p>
 
       <form id="form-login" data-auth-panel="login">
-        <label>E-Mail <input name="email" type="email" autocomplete="username" required data-auth-field></label>
+        <label>Benutzername <input name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required data-auth-field></label>
         <label>Passwort <input name="password" type="password" autocomplete="current-password" minlength="8" required data-auth-field></label>
         <button type="submit" data-auth-field>Anmelden</button>
-        <p class="auth-links">
-          <button type="button" data-panel="signup">Konto erstellen</button>
-          <button type="button" data-panel="forgot">Passwort vergessen</button>
-        </p>
-      </form>
-
-      <form id="form-signup" data-auth-panel="signup" hidden>
-        <label>E-Mail <input name="email" type="email" autocomplete="username" required data-auth-field></label>
-        <label>Passwort <input name="password" type="password" autocomplete="new-password" minlength="8" required data-auth-field></label>
-        <label>Passwort wiederholen <input name="password2" type="password" autocomplete="new-password" minlength="8" required data-auth-field></label>
-        <button type="submit" data-auth-field>Konto erstellen</button>
-        <p class="auth-links"><button type="button" data-panel="login">Zur Anmeldung</button></p>
-      </form>
-
-      <form id="form-forgot" data-auth-panel="forgot" hidden>
-        <label>E-Mail <input name="email" type="email" autocomplete="username" required data-auth-field></label>
-        <button type="submit" data-auth-field>Link senden</button>
-        <p class="auth-links"><button type="button" data-panel="login">Zur Anmeldung</button></p>
+        <p class="auth-links"><button type="button" id="forgot-link">Passwort vergessen?</button></p>
       </form>
 
       <form id="form-recovery" data-auth-panel="recovery" hidden>
@@ -70,6 +53,7 @@
         <button type="button" data-view="provision" data-spot="nav-provision"><span class="code">04</span><span class="label">Provision</span></button>
         <button type="button" data-view="regelwerk" data-spot="nav-regeln"><span class="code">05</span><span class="label">Regelwerk</span></button>
         <button type="button" data-view="profil" data-spot="nav-profil"><span class="code">06</span><span class="label">Profil</span></button>
+        <button type="button" data-view="zugaenge" data-admin hidden><span class="code">07</span><span class="label">Zugänge</span></button>
       </nav>
       <div class="side-foot">
         <button type="button" id="tour-open" class="ghost"><span class="code">?</span><span class="label">Anleitung</span></button>
@@ -102,6 +86,7 @@
     <div id="more" class="sheet" hidden>
       <button type="button" data-view="regelwerk">Regelwerk</button>
       <button type="button" data-view="profil">Profil</button>
+      <button type="button" data-view="zugaenge" data-admin hidden>Zugänge</button>
       <button type="button" id="tour-open-mobile">Anleitung</button>
     </div>
   </div>

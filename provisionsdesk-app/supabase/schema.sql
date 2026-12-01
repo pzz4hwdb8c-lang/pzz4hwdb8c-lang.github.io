@@ -26,6 +26,9 @@ create table if not exists public.profiles (
   main_groups text[] not null default array[]::text[],
   main_group text,
   onboarded boolean not null default false,
+  username text,
+  is_admin boolean not null default false,
+  must_change_password boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -71,6 +74,10 @@ create table if not exists public.sick_hours (
   constraint sick_hours_user_day unique (user_id, datum)
 );
 
+create unique index if not exists profiles_username_key
+  on public.profiles (lower(username))
+  where username is not null;
+
 create index if not exists contracts_user_datum_idx on public.contracts (user_id, datum);
 create index if not exists daily_entries_user_datum_idx on public.daily_entries (user_id, datum);
 create index if not exists sick_hours_user_datum_idx on public.sick_hours (user_id, datum);
@@ -97,11 +104,27 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  mail text := lower(coalesce(new.email, ''));
+  name text := null;
 begin
   if tg_op is distinct from 'INSERT' then
     raise exception 'not allowed';
   end if;
-  insert into public.profiles (id) values (new.id) on conflict (id) do nothing;
+  if mail like '%@provisionsdesk.app' then
+    name := split_part(mail, '@', 1);
+  end if;
+  insert into public.profiles (id, username, is_admin)
+  values (
+    new.id,
+    name,
+    mail in (
+      'raheem@provisionsdesk.app',
+      'raheem.kosoko@provisionsdesk.app',
+      'raheemkosoko@provisionsdesk.app'
+    )
+  )
+  on conflict (id) do nothing;
   return new;
 end;
 $$;
@@ -177,8 +200,62 @@ create policy sick_hours_update on public.sick_hours for update to authenticated
 create policy sick_hours_delete on public.sick_hours for delete to authenticated
   using ((select auth.uid()) = user_id);
 
+create or replace function public.freeze_profile_flags()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if coalesce(auth.jwt()->>'role', '') is distinct from 'service_role' then
+    new.is_admin := old.is_admin;
+    new.username := old.username;
+    if old.must_change_password = false then
+      new.must_change_password := false;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.freeze_profile_flags() from public, anon, authenticated;
+
+drop trigger if exists profiles_freeze_flags on public.profiles;
+create trigger profiles_freeze_flags
+  before update on public.profiles
+  for each row execute function public.freeze_profile_flags();
+
+create or replace function public.clear_password_prompt()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'not allowed';
+  end if;
+  update public.profiles
+  set must_change_password = false
+  where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.clear_password_prompt() from public, anon;
+grant execute on function public.clear_password_prompt() to authenticated;
+
 revoke all on public.profiles, public.contracts, public.daily_entries, public.sick_hours from public, anon;
-grant select, insert, update on public.profiles to authenticated;
+grant select on public.profiles to authenticated;
+grant insert (
+  id, display_name, vorname, nachname, stundenlohn,
+  ziel_stunden_woche, ziel_stunden_monat,
+  selected_groups, main_groups, main_group, onboarded
+) on public.profiles to authenticated;
+grant update (
+  display_name, vorname, nachname, stundenlohn,
+  ziel_stunden_woche, ziel_stunden_monat,
+  selected_groups, main_groups, main_group, onboarded
+) on public.profiles to authenticated;
 grant select, insert, update, delete on public.contracts to authenticated;
 grant select, insert, update, delete on public.daily_entries to authenticated;
 grant select, insert, update, delete on public.sick_hours to authenticated;
