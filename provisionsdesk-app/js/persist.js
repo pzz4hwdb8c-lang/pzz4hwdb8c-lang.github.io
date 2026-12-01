@@ -103,7 +103,7 @@ function isOnline() {
 }
 
 export class SyncEngine {
-  constructor({ userId, storage, repo, debounceMs = 400, onStatus = () => {} }) {
+  constructor({ userId, storage, repo, debounceMs = 300, onStatus = () => {} }) {
     this.userId = userId;
     this.storage = storage;
     this.repo = repo;

@@ -433,6 +433,14 @@ body.is-collapsed .label { display: none; }
   border-radius: var(--radius);
   padding: 20px;
 }
+.onboard-layer {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
+  display: flex; justify-content: center;
+  padding: 16px 16px calc(var(--dock) + 16px);
+  pointer-events: none;
+}
+.onboard-layer .tour-card { pointer-events: auto; width: min(520px, 100%); margin: 0; }
+body:has(#onboard:not([hidden])) #view { padding-bottom: 320px; }
 .tour { background: transparent; pointer-events: none; }
 .tour-card { pointer-events: auto; margin-bottom: 12px; }
 .welcome-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

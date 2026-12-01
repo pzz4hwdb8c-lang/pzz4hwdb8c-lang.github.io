@@ -16,6 +16,7 @@ import {
   round2,
 } from "./calc.js";
 import {
+  berlinParts,
   dayLabel,
   esc,
   formatEuro,
@@ -40,8 +41,8 @@ const state = {
   profile: applyProfile(DEFAULT_PROFILE),
   draft: null,
   draftError: "",
-  year: new Date().getFullYear(),
-  month: new Date().getMonth() + 1,
+  year: berlinParts().year,
+  month: berlinParts().month,
   contracts: [],
   daily: [],
   sick: [],
@@ -241,6 +242,9 @@ async function openDesk({ demo }) {
     state.repo = createMemoryRepo(localStorage, "provisionsdesk.demo.db.v1");
     state.bootedFor = "demo";
   }
+  const today = berlinParts();
+  state.year = today.year;
+  state.month = today.month;
   const snap = readSnapshot();
   state.profile = applyProfile({ id: state.userId, ...(snap?.profile || {}) });
   state.view = "uebersicht";
@@ -249,7 +253,7 @@ async function openDesk({ demo }) {
     userId: state.userId,
     storage: localStorage,
     repo: state.repo,
-    debounceMs: 400,
+    debounceMs: 300,
     onStatus: paintStatus,
   });
   state.mode = "app";
@@ -276,7 +280,6 @@ function bindAppOnce() {
   document.body.addEventListener("click", (event) => {
     const view = event.target.closest("[data-view]");
     if (view && state.mode === "app") {
-      if (state.profile.onboarded === false) return;
       state.view = view.dataset.view;
       document.getElementById("more").hidden = true;
       document.getElementById("more-btn").setAttribute("aria-expanded", "false");
@@ -312,7 +315,7 @@ function bindAppOnce() {
       createAccess(event.target);
     }
   });
-  view.addEventListener("click", (event) => {
+  const onAction = (event) => {
     const button = event.target.closest("[data-action]");
     if (!button || button.tagName === "INPUT") return;
     const action = button.dataset.action;
@@ -330,7 +333,11 @@ function bindAppOnce() {
     if (action === "access-delete") deleteAccess(button, id);
     if (action === "day-edit") showDay(id);
     if (action === "day-delete") removeDay(button, id);
-  });
+  };
+  view.addEventListener("click", onAction);
+  document.getElementById("onboard").addEventListener("click", onAction);
+  document.getElementById("onboard").addEventListener("input", onField);
+  document.getElementById("onboard").addEventListener("change", onField);
   document.getElementById("welcome-close").addEventListener("click", dismissWelcome);
   document.getElementById("welcome").addEventListener("click", (event) => {
     if (event.target.id === "welcome") dismissWelcome();
@@ -589,22 +596,13 @@ function renderView() {
   if (!state.demo && state.profile.must_change_password) {
     document.body.classList.remove("is-onboarding");
     document.getElementById("welcome").hidden = true;
+    closeOnboard();
     const view = document.getElementById("view");
     view.innerHTML = renderPasswordGate();
     document.getElementById("who").textContent = greeting();
     return;
   }
-  if (state.profile.onboarded === false) {
-    document.body.classList.add("is-onboarding");
-    if (!state.draft) state.draft = { step: 1, vorname: "", nachname: "", selected: [], mains: [] };
-    document.getElementById("welcome").hidden = true;
-    document.getElementById("view").innerHTML = renderOnboarding();
-    document.getElementById("month-label").textContent = monthLabel(state.year, state.month);
-    document.getElementById("who").textContent = state.email || (state.demo ? "Demo" : "");
-    return;
-  }
   document.body.classList.remove("is-onboarding");
-  state.draft = null;
   const calc = currentCalc();
   if (state.view === "zugaenge" && state.profile.is_admin !== true) state.view = "uebersicht";
   const views = {
@@ -632,7 +630,30 @@ function renderView() {
   }
   paintFigures({ fromZero: true, draw: true });
   if (state.view === "zugaenge") loadAccess();
+  if (state.profile.onboarded === false) openOnboard();
+  else closeOnboard();
   maybeWelcome();
+}
+
+function openOnboard() {
+  if (!state.draft) {
+    state.draft = {
+      step: 1,
+      vorname: state.profile.vorname || "",
+      nachname: state.profile.nachname || "",
+      selected: [...state.profile.selected_groups],
+      mains: [...state.profile.main_groups],
+    };
+  }
+  const host = document.getElementById("onboard");
+  const card = document.getElementById("onboard-card");
+  card.innerHTML = renderOnboarding();
+  host.hidden = false;
+}
+
+function closeOnboard() {
+  const host = document.getElementById("onboard");
+  if (host) host.hidden = true;
 }
 
 function paintStatus(status) {
@@ -876,8 +897,9 @@ function renderStunden(calc) {
 }
 
 function defaultDay() {
-  const today = isoDate(new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate());
-  if (today.startsWith(prefix())) return today;
+  const today = berlinParts();
+  const iso = isoDate(today.year, today.month, today.day);
+  if (iso.startsWith(prefix())) return iso;
   return isoDate(state.year, state.month, 1);
 }
 
@@ -1029,11 +1051,7 @@ function sortedContracts() {
 }
 
 function defaultDatum() {
-  const today = new Date();
-  if (today.getFullYear() === state.year && today.getMonth() + 1 === state.month) {
-    return isoDate(state.year, state.month, today.getDate());
-  }
-  return isoDate(state.year, state.month, 1);
+  return defaultDay();
 }
 
 function adaptBookForm() {
@@ -1197,14 +1215,18 @@ function onField(event) {
 
 function onBlurFormat(event) {
   const el = event.target;
-  if (!(el instanceof HTMLInputElement)) return;
-  const numeric = el.dataset.field || el.dataset.edit === "monatsbeitrag" || ["monatsbeitrag", "stundenlohn", "ziel_stunden_woche", "ziel_stunden_monat"].includes(el.name);
-  if (!numeric || el.type === "date") return;
-  if (!el.value.trim()) return;
-  const parsed = parseDeNumber(el.value);
-  if (parsed == null) return;
-  const digits = el.dataset.field === "nettos" ? 0 : 2;
-  el.value = formatNum(el.dataset.field === "nettos" ? Math.round(parsed) : parsed, digits);
+  const saves = el instanceof HTMLInputElement && (el.dataset.kind === "daily" || el.dataset.kind === "sick" || el.dataset.edit || el.closest("#profile-form"));
+  if (el instanceof HTMLInputElement && el.type !== "date") {
+    const numeric = el.dataset.field || el.dataset.edit === "monatsbeitrag" || ["monatsbeitrag", "stundenlohn", "ziel_stunden_woche", "ziel_stunden_monat"].includes(el.name);
+    if (numeric && el.value.trim()) {
+      const parsed = parseDeNumber(el.value);
+      if (parsed != null) {
+        const digits = el.dataset.field === "nettos" ? 0 : 2;
+        el.value = formatNum(el.dataset.field === "nettos" ? Math.round(parsed) : parsed, digits);
+      }
+    }
+  }
+  if (saves) state.engine?.flush();
 }
 
 function saveDayField(el) {
@@ -1219,7 +1241,7 @@ function saveDayField(el) {
     if (index === -1) state.sick.push(row);
     else state.sick[index] = row;
     markLocal();
-    state.engine.queue("sick_hours", row, "upsert", { immediate: true });
+    state.engine.queue("sick_hours", row);
   } else {
     const field = el.dataset.field;
     const value = field === "nettos" ? Math.max(0, Math.round(parsed ?? 0)) : round2(Math.max(0, parsed ?? 0));
@@ -1231,7 +1253,7 @@ function saveDayField(el) {
     }
     row[field] = value;
     markLocal();
-    state.engine.queue("daily_entries", row, "upsert", { immediate: true });
+    state.engine.queue("daily_entries", row);
   }
   paintFigures();
   refreshDayBoard();
@@ -1553,7 +1575,7 @@ function renderOnboarding() {
     <section class="panel onboard">
       <p class="kicker">Schritt ${step} von 3</p>
       <div class="steps-nav" aria-hidden="true">${[1, 2, 3].map((item) => `<span class="${item === step ? "is-now" : item < step ? "is-done" : ""}"></span>`).join("")}</div>
-      <h2>${title}</h2>
+      <h2 id="onboard-title">${title}</h2>
       <p class="lede">${hint}</p>
       ${body}
       ${state.draftError ? `<p class="banner is-bad">${esc(state.draftError)}</p>` : ""}
@@ -1755,7 +1777,7 @@ function endTour() {
 
 function maybeWelcome() {
   const modal = document.getElementById("welcome");
-  if (!modal || state.touring || state.profile.onboarded === false || !document.getElementById("tour").hidden) return;
+  if (!modal || state.touring || state.profile.onboarded === false || !document.getElementById("tour").hidden || !document.getElementById("onboard").hidden) return;
   if (!localStorage.getItem(tourKey())) {
     startTour();
     return;
