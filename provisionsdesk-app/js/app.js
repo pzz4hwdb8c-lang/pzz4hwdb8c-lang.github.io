@@ -267,6 +267,7 @@ async function openDesk({ demo }) {
     });
   }
   await pullRemote();
+  if (!demo) startPresence();
 }
 
 function bindAppOnce() {
@@ -327,6 +328,8 @@ function bindAppOnce() {
     if (action === "access-reset") resetAccess(id);
     if (action === "access-lock") lockAccess(id, button.dataset.locked !== "1");
     if (action === "access-delete") deleteAccess(button, id);
+    if (action === "day-edit") showDay(id);
+    if (action === "day-delete") removeDay(button, id);
   });
   document.getElementById("welcome-close").addEventListener("click", dismissWelcome);
   document.getElementById("welcome").addEventListener("click", (event) => {
@@ -346,7 +349,23 @@ function bindAppOnce() {
   document.getElementById("tour-skip").addEventListener("click", endTour);
 }
 
+function startPresence() {
+  stopPresence();
+  if (state.demo || !state.supabase) return;
+  const beat = () => {
+    state.supabase.rpc("touch_presence").then(() => undefined, () => undefined);
+  };
+  beat();
+  state.presenceTimer = window.setInterval(beat, 60000);
+}
+
+function stopPresence() {
+  if (state.presenceTimer) window.clearInterval(state.presenceTimer);
+  state.presenceTimer = null;
+}
+
 async function logout() {
+  stopPresence();
   sessionStorage.removeItem(welcomeKey());
   await state.engine?.flush();
   if (state.supabase && !state.demo) await state.supabase.auth.signOut();
@@ -821,10 +840,17 @@ function renderProvision(calc) {
 
 function renderStunden(calc) {
   const ids = visibleIds();
-  const count = daysInMonth(state.year, state.month);
-  const head = ["Tag", ...ids.flatMap((id) => [`${shortName(id)} Nettos`, `${shortName(id)} Std`]), "Krank"];
-  const rows = [];
-  for (let day = 1; day <= count; day += 1) rows.push(dayRow(isoDate(state.year, state.month, day)));
+  const day = defaultDay();
+  const start = isoDate(state.year, state.month, 1);
+  const end = isoDate(state.year, state.month, daysInMonth(state.year, state.month));
+  const fields = ids.length
+    ? ids.map((id) => `
+        <fieldset class="day-group tone-${id}">
+          <legend>${esc(GROUP_RULES[id].label)}</legend>
+          <label>Nettos <input inputmode="numeric" autocomplete="off" data-kind="daily" data-date="${day}" data-gruppe="${id}" data-field="nettos" value="${shown(dailyValue(day, id, "nettos"), 0)}"></label>
+          <label>Stunden <input inputmode="decimal" autocomplete="off" placeholder="7,5" data-kind="daily" data-date="${day}" data-gruppe="${id}" data-field="stunden" value="${shown(dailyValue(day, id, "stunden"), 2)}"></label>
+        </fieldset>`).join("")
+    : `<p class="empty">Keine Kampagne ausgewählt.</p>`;
   return `
     <section class="hero hero--single" data-spot="stunden">
       <article class="hero-card hero-card--main">
@@ -838,24 +864,74 @@ function renderStunden(calc) {
     <div class="live-strip">
       ${ids.map((id) => `<span class="tone-${id}"><em>${esc(shortName(id))}</em> <b class="is-figure" data-bind="jb-${id}"></b></span>`).join("")}
     </div>
-    <div class="day-scroll">
-      <div class="days" style="--day-cols:${ids.length * 2 + 1}">
-        <div class="day day-head">${head.map((label) => `<span>${esc(label)}</span>`).join("")}</div>
-        ${rows.join("")}
-      </div>
-    </div>`;
+    <form id="day-form" class="panel day-form" data-spot="tag">
+      <p class="kicker">Eintrag</p>
+      <h2>Tag</h2>
+      <label>Datum <input type="date" name="datum" required min="${start}" max="${end}" value="${day}"></label>
+      <div class="day-groups">${fields}</div>
+      <label>Krankstunden <input inputmode="decimal" autocomplete="off" placeholder="0,00" data-kind="sick" data-date="${day}" data-field="stunden" value="${shown(sickValue(day), 2)}"></label>
+      <p class="lede">Speichert von selbst. Nur die Kampagnen aus dem Profil.</p>
+    </form>
+    <section class="panel" id="day-board" data-spot="tage">${dayBoardHtml(calc)}</section>`;
+}
+
+function defaultDay() {
+  const today = isoDate(new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate());
+  if (today.startsWith(prefix())) return today;
+  return isoDate(state.year, state.month, 1);
+}
+
+function showDay(datum) {
+  if (!datum || !String(datum).startsWith(prefix())) return;
+  const form = document.getElementById("day-form");
+  if (!form) return;
+  form.datum.value = datum;
+  form.querySelectorAll("[data-kind]").forEach((input) => {
+    input.dataset.date = datum;
+    if (input.dataset.kind === "sick") input.value = shown(sickValue(datum), 2);
+    else input.value = shown(dailyValue(datum, input.dataset.gruppe, input.dataset.field), input.dataset.field === "nettos" ? 0 : 2);
+  });
+  form.scrollIntoView({ block: "nearest" });
+}
+
+function dayBoardHtml(calc) {
+  const ids = visibleIds();
+  const days = (calc.days || []).filter((day) => dayHasEntry(day, ids)).sort((a, b) => b.datum.localeCompare(a.datum));
+  const totals = ids.map((id) => `<p><span>${esc(shortName(id))}</span><b class="is-figure">${esc(formatNum(calc.groups[id].nettos, 0))}</b><span>Nettos</span><b class="is-figure">${esc(formatNum(calc.groups[id].stunden, 2))} h</b></p>`).join("");
+  const rows = days.length
+    ? days.map((day) => {
+        const bits = ids.map((id) => `${shortName(id)} ${formatNum(day.byGroup[id].nettos, 0)} / ${formatNum(day.byGroup[id].stunden, 2)} h`).join(" · ");
+        return `<article class="day-line">
+          <header>
+            <h3>${esc(dayLabel(day.datum))}</h3>
+            <div class="access-actions">
+              <button type="button" class="ghost" data-action="day-edit" data-id="${day.datum}">Bearbeiten</button>
+              <button type="button" class="ghost" data-action="day-delete" data-id="${day.datum}">Löschen</button>
+            </div>
+          </header>
+          <p class="lede">${esc(bits)}${day.sickHours ? ` · Krank ${formatNum(day.sickHours, 2)} h` : ""}</p>
+        </article>`;
+      }).join("")
+    : `<p class="empty">Noch kein Tag in diesem Monat.</p>`;
+  return `
+    <p class="kicker">Monat</p>
+    <h2>Tage</h2>
+    <div class="totals">${totals}<p><span>Krank</span><b class="is-figure">${esc(formatNum(calc.sickHours, 2))} h</b></p><p><span>Bezahlt</span><b class="is-figure">${esc(formatNum(calc.paidHours, 2))} h</b></p></div>
+    <div class="day-board">${rows}</div>`;
+}
+
+function dayHasEntry(day, ids) {
+  if (day.sickHours > 0) return true;
+  return ids.some((id) => day.byGroup[id].nettos > 0 || day.byGroup[id].stunden > 0);
+}
+
+function refreshDayBoard() {
+  const board = document.getElementById("day-board");
+  if (board) board.innerHTML = dayBoardHtml(currentCalc());
 }
 
 function shortName(id) {
   return { bestand: "Bestand", zahn_kalt: "Zahn", sterbe_kalt: "Sterbe", lead: "Lead" }[id];
-}
-
-function dayRow(datum) {
-  const today = isoDate(new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate());
-  const cells = visibleIds().map((id) => `
-    <label><span>${esc(shortName(id))} Nettos</span><input inputmode="numeric" autocomplete="off" data-kind="daily" data-date="${datum}" data-gruppe="${id}" data-field="nettos" value="${shown(dailyValue(datum, id, "nettos"), 0)}"></label>
-    <label><span>${esc(shortName(id))} Std</span><input inputmode="decimal" autocomplete="off" data-kind="daily" data-date="${datum}" data-gruppe="${id}" data-field="stunden" value="${shown(dailyValue(datum, id, "stunden"), 2)}"></label>`).join("");
-  return `<div class="day${datum === today ? " is-today" : ""}" data-date="${datum}"><h3>${esc(dayLabel(datum))}</h3>${cells}<label><span>Krank</span><input inputmode="decimal" autocomplete="off" data-kind="sick" data-date="${datum}" data-field="stunden" value="${shown(sickValue(datum), 2)}"></label></div>`;
 }
 
 function shown(value, digits) {
@@ -1099,6 +1175,10 @@ function onField(event) {
     toggleGroup(el.dataset.id);
     return;
   }
+  if (el.name === "datum" && el.closest("#day-form")) {
+    showDay(el.value);
+    return;
+  }
   if (el.closest("#book-form")) {
     if (el.name === "gruppe" || el.name === "typ") adaptBookForm();
     updatePreview();
@@ -1139,7 +1219,7 @@ function saveDayField(el) {
     if (index === -1) state.sick.push(row);
     else state.sick[index] = row;
     markLocal();
-    state.engine.queue("sick_hours", row);
+    state.engine.queue("sick_hours", row, "upsert", { immediate: true });
   } else {
     const field = el.dataset.field;
     const value = field === "nettos" ? Math.max(0, Math.round(parsed ?? 0)) : round2(Math.max(0, parsed ?? 0));
@@ -1151,9 +1231,30 @@ function saveDayField(el) {
     }
     row[field] = value;
     markLocal();
-    state.engine.queue("daily_entries", row);
+    state.engine.queue("daily_entries", row, "upsert", { immediate: true });
   }
   paintFigures();
+  refreshDayBoard();
+}
+
+function removeDay(button, datum) {
+  if (!datum) return;
+  if (button.dataset.confirm !== "1") {
+    button.dataset.confirm = "1";
+    button.textContent = "Wirklich löschen";
+    return;
+  }
+  const daily = state.daily.filter((entry) => entry.datum === datum);
+  const sick = state.sick.filter((entry) => entry.datum === datum);
+  state.daily = state.daily.filter((entry) => entry.datum !== datum);
+  state.sick = state.sick.filter((entry) => entry.datum !== datum);
+  markLocal();
+  for (const row of daily) state.engine.queue("daily_entries", row, "delete", { immediate: true });
+  for (const row of sick) state.engine.queue("sick_hours", row, "delete", { immediate: true });
+  const form = document.getElementById("day-form");
+  if (form?.datum.value === datum) showDay(datum);
+  paintFigures();
+  refreshDayBoard();
 }
 
 function saveContractField(el) {
@@ -1245,8 +1346,9 @@ function renderAccess() {
   return `
     <section class="panel" id="access-panel">
       <p class="kicker">Admin</p>
-      <h2>Zugänge</h2>
-      <p class="lede">Namen und Benutzernamen. Keine Verträge, keine Stunden.</p>
+      <h2>Benutzer</h2>
+      <p class="lede">Zugänge, Status und Startpasswort. Keine Verträge.</p>
+      <div id="access-kpis" class="kpi-row"></div>
       <p id="access-error" class="banner is-bad" hidden></p>
       <div id="access-secret"></div>
       <form id="access-form" class="profile-form">
@@ -1255,7 +1357,7 @@ function renderAccess() {
         <label>Benutzername <input name="username" autocapitalize="none" spellcheck="false" required></label>
         <button type="submit">Zugang anlegen</button>
       </form>
-      <div id="access-list" class="access-list"><p class="empty">Wird geladen…</p></div>
+      <div id="access-list" class="table-scroll"><p class="empty">Wird geladen…</p></div>
     </section>`;
 }
 
@@ -1296,30 +1398,74 @@ async function loadAccess() {
   if (!list) return;
   try {
     const { accounts } = await adminCall("list");
-    list.innerHTML = accounts.length
-      ? accounts.map(accessRow).join("")
-      : `<p class="empty">Noch keine Zugänge.</p>`;
+    const kpis = document.getElementById("access-kpis");
+    if (kpis) {
+      const online = accounts.filter((account) => account.online).length;
+      const today = accounts.filter((account) => account.activeToday).length;
+      kpis.innerHTML = `
+        <p><span>Zugänge</span><strong class="is-figure">${accounts.length}</strong></p>
+        <p><span>Online</span><strong class="is-figure">${online}</strong></p>
+        <p><span>Heute aktiv</span><strong class="is-figure">${today}</strong></p>`;
+    }
+    list.innerHTML = accounts.length ? accessTable(accounts) : `<p class="empty">Noch keine Benutzer.</p>`;
   } catch (error) {
     list.innerHTML = "";
     accessError(error);
   }
 }
 
-function accessRow(account) {
-  const name = [account.vorname, account.nachname].filter(Boolean).join(" ") || account.username;
-  const status = account.locked ? "gesperrt" : "offen";
-  const self = account.id === state.userId;
-  const actions = self
-    ? ""
-    : `<div class="access-actions">
-        <button type="button" class="ghost" data-action="access-reset" data-id="${esc(account.id)}">Passwort zurücksetzen</button>
-        <button type="button" class="ghost" data-action="access-lock" data-id="${esc(account.id)}" data-locked="${account.locked ? "1" : "0"}">${account.locked ? "Entsperren" : "Sperren"}</button>
-        <button type="button" class="ghost" data-action="access-delete" data-id="${esc(account.id)}">Löschen</button>
-      </div>`;
-  return `<article class="access-row">
-    <div><h3>${esc(name)}</h3><p class="lede">${esc(account.username)} · ${status}${account.isAdmin ? " · Admin" : ""}</p></div>
-    ${actions}
-  </article>`;
+function accountStatus(account) {
+  if (account.locked) return "gesperrt";
+  if (account.mustChangePassword) return "Passwort noch nicht geändert";
+  return "aktiv";
+}
+
+function formatStamp(value) {
+  if (!value) return "–";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "–";
+  return new Intl.DateTimeFormat("de-DE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Europe/Berlin",
+  }).format(date);
+}
+
+function campaignNames(ids) {
+  return (ids || []).map((id) => GROUP_RULES[id]?.label || id).filter(Boolean).join(", ") || "–";
+}
+
+function accessTable(accounts) {
+  const rows = accounts.map((account) => {
+    const self = account.id === state.userId;
+    const start = account.mustChangePassword && account.startPassword ? account.startPassword : "";
+    const actions = self
+      ? ""
+      : `<button type="button" class="ghost" data-action="access-reset" data-id="${esc(account.id)}">Neues Passwort vergeben</button>
+         <button type="button" class="ghost" data-action="access-lock" data-id="${esc(account.id)}" data-locked="${account.locked ? "1" : "0"}">${account.locked ? "Entsperren" : "Sperren"}</button>
+         <button type="button" class="ghost" data-action="access-delete" data-id="${esc(account.id)}">Löschen</button>`;
+    return `<tr>
+      <td>${esc(account.vorname || "–")}</td>
+      <td>${esc(account.nachname || "–")}</td>
+      <td class="is-figure">${esc(account.username || "–")}</td>
+      <td>${esc(accountStatus(account))}${account.isAdmin ? " · Admin" : ""}</td>
+      <td>${esc(formatStamp(account.createdAt))}</td>
+      <td>${esc(formatStamp(account.lastSignInAt))}</td>
+      <td>${account.online ? "online" : "–"}</td>
+      <td>${account.onboarded ? "ja" : "nein"}</td>
+      <td>${esc(campaignNames(account.campaigns))}</td>
+      <td class="is-figure">${start ? esc(start) : "–"}</td>
+      <td class="access-actions">${actions}</td>
+    </tr>`;
+  }).join("");
+  return `<table class="user-table">
+    <thead><tr>
+      <th>Vorname</th><th>Nachname</th><th>Benutzername</th><th>Status</th>
+      <th>Angelegt</th><th>Letzter Login</th><th>Online</th><th>Onboarding</th>
+      <th>Kampagnen</th><th>Startpasswort</th><th></th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
 }
 
 async function createAccess(form) {
@@ -1555,6 +1701,7 @@ const TOUR = [
   { view: "vertraege", spot: "buchen", title: "Vertrag buchen", body: "Der Betrag rechnet die Gruppe sofort neu. Die Vorschau ist die Differenz der aktuellen Provision, nicht der alte Satz." },
   { view: "provision", spot: "provision", title: "Provision", body: "Eine Seite für alle gewählten Kampagnen: JB, Nettos und der Euro-Betrag, der bei erfüllter Freigabe zählt." },
   { view: "stunden", spot: "stunden", title: "Stunden und Lohn", body: "Tageswerte je Kampagne plus Krankheitsstunden. Das Brutto ist nur die bezahlten Stunden mal Stundenlohn." },
+  { view: "stunden", spot: "tag", title: "Tag eintragen", body: "Das Datum steht auf heute. Stunden mit Komma, zum Beispiel 7,5, und die Nettos je angehakter Kampagne. Krankstunden zählen nur als bezahlte Zeit. Der Eintrag speichert sofort. In der Liste lässt sich ein Tag ändern oder löschen." },
   { view: "uebersicht", spot: "freigabe", title: "Freigabe", body: "Frei heißt, die Quote steht und das JB die erste Stufe erreicht. Offen heißt, Quote oder Stufe fehlen. Darunter ist die Provision 0." },
   { view: "regelwerk", spot: "regeln", title: "Regelwerk", body: "Alle Sätze und Grenzen stehen nur hier. Die anderen Seiten bleiben ohne Fußnoten." },
   { view: "profil", spot: "nav-profil", title: "Profil", body: "Name, Lohn, Ziele und Kampagnen. Eine neue Kampagne wird hier angehakt. Die Anleitung lässt sich jederzeit neu öffnen." },

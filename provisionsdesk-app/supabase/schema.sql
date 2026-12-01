@@ -29,6 +29,7 @@ create table if not exists public.profiles (
   username text,
   is_admin boolean not null default false,
   must_change_password boolean not null default false,
+  last_seen_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -238,6 +239,7 @@ begin
   update public.profiles
   set must_change_password = false
   where id = auth.uid();
+  delete from public.issued_passwords where user_id = auth.uid();
 end;
 $$;
 
@@ -259,5 +261,45 @@ grant update (
 grant select, insert, update, delete on public.contracts to authenticated;
 grant select, insert, update, delete on public.daily_entries to authenticated;
 grant select, insert, update, delete on public.sick_hours to authenticated;
+
+create table if not exists public.issued_passwords (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  password text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.issued_passwords enable row level security;
+
+drop policy if exists issued_passwords_admin_read on public.issued_passwords;
+create policy issued_passwords_admin_read on public.issued_passwords
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.profiles
+      where id = (select auth.uid()) and is_admin
+    )
+  );
+
+revoke all on public.issued_passwords from public, anon, authenticated;
+grant select on public.issued_passwords to authenticated;
+
+create or replace function public.touch_presence()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'not allowed';
+  end if;
+  update public.profiles
+  set last_seen_at = now()
+  where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.touch_presence() from public, anon;
+grant execute on function public.touch_presence() to authenticated;
 
 commit;
