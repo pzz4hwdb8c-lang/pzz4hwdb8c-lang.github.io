@@ -26,6 +26,8 @@ Ohne ausgefüllte `config.js` gibt es „Lokal ansehen“. Das bleibt auf diesem
 
 ## Regeln
 
+Kampagnenauswahl für ein schon laufendes Projekt: `supabase/migrations/20261201103000_campaigns.sql` im SQL-Editor ausführen.
+
 Die ausformulierten Regeln stehen in der App unter Regelwerk. Die Staffeln je Gruppe stehen an einer Stelle: `GROUP_RULES` in `js/calc.js`.
 
 Kurz: Bestand zahlt ab JB 9 (5 / 15 / 20 €), Zahn Kalt ab JB 9 (10 / 15 / 20 €), Sterbe Kalt ab JB 10 (10 / 15 / 20 €). Aktuelle Provision zählt nur Gruppen mit Freigabe. „Offen“ steht nur bei verfehlter Nettos-Quote oder unter der ersten Stufe der Gruppe.

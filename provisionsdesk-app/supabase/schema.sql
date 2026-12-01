@@ -17,9 +17,15 @@ $$;
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   display_name text not null default '',
+  vorname text not null default '',
+  nachname text not null default '',
   stundenlohn numeric not null default 13.90 check (stundenlohn >= 0),
   ziel_stunden_woche numeric not null default 35 check (ziel_stunden_woche >= 0),
   ziel_stunden_monat numeric not null default 140 check (ziel_stunden_monat >= 0),
+  selected_groups text[] not null default array['lead', 'bestand', 'zahn_kalt', 'sterbe_kalt']::text[],
+  main_groups text[] not null default array[]::text[],
+  main_group text,
+  onboarded boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

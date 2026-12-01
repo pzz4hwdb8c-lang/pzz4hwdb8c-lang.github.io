@@ -1,6 +1,7 @@
+import { CAMPAIGN_ORDER, orderGroups, readCampaigns } from "./campaigns.js";
+import { jbGauge, provisionBars, provisionDonut, quotaBars, weekBars } from "./charts.js";
 import {
   DEFAULT_PROFILE,
-  GROUP_ORDER,
   GROUP_RULES,
   calculateMonth,
   daysInMonth,
@@ -34,7 +35,9 @@ const state = {
   recovery: false,
   userId: null,
   email: "",
-  profile: normalizeProfile(DEFAULT_PROFILE),
+  profile: applyProfile(DEFAULT_PROFILE),
+  draft: null,
+  draftError: "",
   year: new Date().getFullYear(),
   month: new Date().getMonth() + 1,
   contracts: [],
@@ -257,7 +260,8 @@ async function openDesk({ demo }) {
     state.bootedFor = "demo";
   }
   const snap = readSnapshot();
-  state.profile = normalizeProfile({ id: state.userId, ...(snap?.profile || {}) });
+  state.profile = applyProfile({ id: state.userId, ...(snap?.profile || {}) });
+  state.view = "uebersicht";
   applyMonth(snap?.months?.[monthKey(state.year, state.month)]);
   state.engine = new SyncEngine({
     userId: state.userId,
@@ -271,7 +275,7 @@ async function openDesk({ demo }) {
   document.getElementById("app").hidden = false;
   document.getElementById("mode-badge").hidden = !demo;
   bindAppOnce();
-  renderView();
+  document.getElementById("view").innerHTML = `<p class="empty">Wird geladen…</p>`;
   state.engine.emit();
   if (!state.netBound) {
     state.netBound = true;
@@ -289,6 +293,7 @@ function bindAppOnce() {
   document.body.addEventListener("click", (event) => {
     const view = event.target.closest("[data-view]");
     if (view && state.mode === "app") {
+      if (state.profile.onboarded === false) return;
       state.view = view.dataset.view;
       document.getElementById("more").hidden = true;
       document.getElementById("more-btn").setAttribute("aria-expanded", "false");
@@ -318,17 +323,32 @@ function bindAppOnce() {
   });
   view.addEventListener("click", (event) => {
     const button = event.target.closest("[data-action]");
-    if (!button) return;
-    if (button.dataset.action === "delete") removeContract(button.closest("[data-id]").dataset.id);
+    if (!button || button.tagName === "INPUT") return;
+    const action = button.dataset.action;
+    const id = button.dataset.id;
+    if (action === "delete") removeContract(button.closest("[data-id]").dataset.id);
+    if (action === "toggle-main") toggleMain(id);
+    if (action === "main-up") moveMain(id, -1);
+    if (action === "main-down") moveMain(id, 1);
+    if (action === "onboard-next") onboardNext();
+    if (action === "onboard-back") onboardBack();
+    if (action === "finish-onboarding") finishOnboarding();
+  });
+  document.getElementById("welcome-close").addEventListener("click", dismissWelcome);
+  document.getElementById("welcome").addEventListener("click", (event) => {
+    if (event.target.id === "welcome") dismissWelcome();
   });
 }
 
 async function logout() {
+  sessionStorage.removeItem(welcomeKey());
   await state.engine?.flush();
   if (state.supabase && !state.demo) await state.supabase.auth.signOut();
   state.demo = false;
   state.userId = null;
   state.bootedFor = null;
+  state.justJoined = false;
+  document.getElementById("welcome").hidden = true;
   showAuth();
 }
 
@@ -361,19 +381,17 @@ function applyMonth(bucket) {
 }
 
 function viewState() {
+  const ids = new Set(visibleIds());
   return {
     profile: state.profile,
     year: state.year,
     month: state.month,
-    contracts: state.contracts,
-    daily: state.daily,
+    contracts: state.contracts.filter((row) => ids.has(row.gruppe)),
+    daily: state.daily.filter((row) => ids.has(row.gruppe)),
     sick: state.sick,
   };
 }
 
-function currentCalc() {
-  return calculateMonth(viewState());
-}
 
 function prefix() {
   return `${monthKey(state.year, state.month)}-`;
@@ -395,8 +413,20 @@ async function pullRemote() {
   try {
     let serverProfile = await state.repo.loadProfile(userId);
     if (!serverProfile) {
-      serverProfile = { id: userId, ...DEFAULT_PROFILE };
-      await state.repo.upsert("profiles", { id: userId, display_name: "", stundenlohn: 13.9, ziel_stunden_woche: 35, ziel_stunden_monat: 140 });
+      serverProfile = {
+        id: userId,
+        display_name: "",
+        vorname: "",
+        nachname: "",
+        stundenlohn: 13.9,
+        ziel_stunden_woche: 35,
+        ziel_stunden_monat: 140,
+        selected_groups: [...CAMPAIGN_ORDER],
+        main_groups: [],
+        main_group: null,
+        onboarded: false,
+      };
+      await state.repo.upsert("profiles", serverProfile);
     }
     if (token !== state.pullToken) return;
     const remote = await state.repo.loadMonth(userId, year, month);
@@ -408,7 +438,7 @@ async function pullRemote() {
     }
     const outbox = monthOutbox(state.engine.outbox);
     const localMonth = readSnapshot()?.months?.[monthKey(year, month)] || {};
-    state.profile = normalizeProfile(mergeProfile(serverProfile, state.profile, state.engine.outbox) || serverProfile);
+    state.profile = applyProfile(mergeProfile(serverProfile, state.profile, state.engine.outbox) || serverProfile);
     state.profile.id = userId;
     state.contracts = mergeRows(remote.contracts, localMonth.contracts || [], outbox, (row) => `contract:${row.id}`)
       .map((row) => normalizeContract({ ...row, user_id: userId }))
@@ -461,7 +491,76 @@ function shiftMonth(delta) {
   pullRemote();
 }
 
+function applyProfile(raw) {
+  const base = normalizeProfile(raw || {});
+  const vorname = String(raw?.vorname ?? "").trim().slice(0, 40);
+  const nachname = String(raw?.nachname ?? "").trim().slice(0, 40);
+  const combined = [vorname, nachname].filter(Boolean).join(" ");
+  return {
+    ...base,
+    ...readCampaigns(raw),
+    vorname,
+    nachname,
+    display_name: combined || base.display_name,
+    id: raw?.id ?? base.id ?? null,
+  };
+}
+
+function fullName() {
+  return [state.profile.vorname, state.profile.nachname].filter(Boolean).join(" ") || state.profile.display_name || "";
+}
+
+function greeting() {
+  const name = fullName();
+  if (!name) return state.email || (state.demo ? "Demo" : "");
+  return `${state.justJoined ? "Hey" : "Willkommen zurück"}, ${name}`;
+}
+
+function visibleIds() {
+  return orderGroups(state.profile.selected_groups, state.profile.main_groups);
+}
+
+function currentCalc() {
+  const ids = new Set(visibleIds());
+  return calculateMonth({
+    profile: state.profile,
+    year: state.year,
+    month: state.month,
+    contracts: state.contracts.filter((row) => ids.has(row.gruppe)),
+    daily: state.daily.filter((row) => ids.has(row.gruppe)),
+    sick: state.sick,
+  });
+}
+
+function queueProfile(immediate = false) {
+  const profile = state.profile;
+  state.engine.queue("profiles", {
+    id: state.userId,
+    display_name: profile.display_name,
+    vorname: profile.vorname,
+    nachname: profile.nachname,
+    stundenlohn: profile.stundenlohn,
+    ziel_stunden_woche: profile.ziel_stunden_woche,
+    ziel_stunden_monat: profile.ziel_stunden_monat,
+    selected_groups: profile.selected_groups,
+    main_groups: profile.main_groups,
+    main_group: profile.main_group,
+    onboarded: profile.onboarded,
+  }, "upsert", immediate ? { immediate: true } : {});
+}
+
 function renderView() {
+  if (state.profile.onboarded === false) {
+    document.body.classList.add("is-onboarding");
+    if (!state.draft) state.draft = { step: 1, vorname: "", nachname: "", selected: [], mains: [] };
+    document.getElementById("welcome").hidden = true;
+    document.getElementById("view").innerHTML = renderOnboarding();
+    document.getElementById("month-label").textContent = monthLabel(state.year, state.month);
+    document.getElementById("who").textContent = state.email || (state.demo ? "Demo" : "");
+    return;
+  }
+  document.body.classList.remove("is-onboarding");
+  state.draft = null;
   const calc = currentCalc();
   const views = {
     uebersicht: () => renderOverview(calc),
@@ -476,12 +575,13 @@ function renderView() {
     button.setAttribute("aria-current", button.dataset.view === state.view ? "page" : "false");
   });
   document.getElementById("month-label").textContent = monthLabel(state.year, state.month);
-  document.getElementById("who").textContent = state.profile.display_name || state.email || (state.demo ? "Demo" : "");
+  document.getElementById("who").textContent = greeting();
   if (state.view === "vertraege") {
     adaptBookForm();
     updatePreview();
   }
   paintFigures();
+  maybeWelcome();
 }
 
 function paintStatus(status) {
@@ -505,7 +605,7 @@ function paintFigures() {
   set("brutto", formatEuro(calc.stundenBrutto));
   set("side", `${formatSignedEuro(calc.provision)} aktuelle Provision`);
   set("wage", `${formatEuro(state.profile.stundenlohn)} je Stunde`);
-  for (const id of GROUP_ORDER) {
+  for (const id of visibleIds()) {
     set(`jb-${id}`, formatJb(calc.groups[id].jb));
     set(`nettos-${id}`, String(calc.groups[id].nettos));
     set(`pay-${id}`, formatEuro(calc.groups[id].provision));
@@ -513,13 +613,19 @@ function paintFigures() {
   const weeks = document.querySelector("[data-bind='weeks']");
   if (weeks) weeks.innerHTML = weeksHtml(calc);
   const who = document.getElementById("who");
-  if (who && document.activeElement?.name !== "display_name") {
-    who.textContent = state.profile.display_name || state.email || (state.demo ? "Demo" : "");
+  if (who && document.activeElement?.name !== "vorname" && document.activeElement?.name !== "nachname") {
+    who.textContent = greeting();
   }
 }
 
 function renderOverview(calc) {
+  const ids = visibleIds();
+  const name = fullName() || "Profil";
   return `
+    <header class="profile-head">
+      <p class="kicker">Profil</p>
+      <h2>${esc(name)}</h2>
+    </header>
     <section class="hero">
       <article class="hero-card hero-card--main">
         <p class="kicker">Aktuelle Provision</p>
@@ -531,15 +637,40 @@ function renderOverview(calc) {
       </article>
     </section>
     <section class="jb-grid">
-      ${GROUP_ORDER.map((id) => `
+      ${ids.map((id) => `
         <article class="jb-chip tone-${id}">
           <span>${esc(GROUP_RULES[id].label)}</span>
           <strong data-bind="jb-${id}">${esc(formatJb(calc.groups[id].jb))}</strong>
         </article>`).join("")}
     </section>
+    <section class="chart-grid">${chartsHtml(calc, ids)}</section>
     <section class="groups">
-      ${GROUP_ORDER.map((id) => groupCard(calc.groups[id], GROUP_RULES[id])).join("")}
+      ${ids.map((id) => groupCard(calc.groups[id], GROUP_RULES[id])).join("")}
     </section>`;
+}
+
+function chartsHtml(calc, ids) {
+  if (!ids.length) return `<p class="empty">Keine Kampagne ausgewählt.</p>`;
+  const parts = ids.map((id) => ({
+    id,
+    label: shortName(id),
+    value: calc.groups[id].provision,
+    text: formatEuro(calc.groups[id].provision),
+  }));
+  const quotas = ids.filter((id) => GROUP_RULES[id].nettosPerHour != null).map((id) => ({
+    id,
+    label: shortName(id),
+    rate: calc.groups[id].nettosProStunde,
+    target: GROUP_RULES[id].nettosPerHour,
+  }));
+  return `
+    <div class="chart-card">${ids.map((id) => jbGauge(GROUP_RULES[id].label, calc.groups[id].jb, calc.groups[id].milestones)).join("")}</div>
+    <div class="chart-card chart-card--split">
+      ${provisionDonut(parts)}
+      ${provisionBars(parts)}
+    </div>
+    <div class="chart-card">${weekBars(calc.weeks, state.profile.ziel_stunden_woche)}</div>
+    <div class="chart-card">${quotaBars(quotas)}</div>`;
 }
 
 function groupCard(group, rules) {
@@ -595,7 +726,7 @@ function renderProvision(calc) {
       </article>
     </section>
     <section class="prov-list">
-      ${GROUP_ORDER.map((id) => {
+      ${visibleIds().map((id) => {
         const group = calc.groups[id];
         return `<article class="prov tone-${id}">
           <h2>${esc(GROUP_RULES[id].label)}</h2>
@@ -608,8 +739,9 @@ function renderProvision(calc) {
 }
 
 function renderStunden(calc) {
+  const ids = visibleIds();
   const count = daysInMonth(state.year, state.month);
-  const head = ["Tag", ...GROUP_ORDER.flatMap((id) => [`${shortName(id)} Nettos`, `${shortName(id)} Std`]), "Krank"];
+  const head = ["Tag", ...ids.flatMap((id) => [`${shortName(id)} Nettos`, `${shortName(id)} Std`]), "Krank"];
   const rows = [];
   for (let day = 1; day <= count; day += 1) rows.push(dayRow(isoDate(state.year, state.month, day)));
   return `
@@ -623,10 +755,10 @@ function renderStunden(calc) {
     </section>
     <section class="weeks" data-bind="weeks">${weeksHtml(calc)}</section>
     <div class="live-strip">
-      ${GROUP_ORDER.map((id) => `<span class="tone-${id}"><em>${esc(shortName(id))}</em> <b data-bind="jb-${id}">${esc(formatJb(calc.groups[id].jb))}</b></span>`).join("")}
+      ${ids.map((id) => `<span class="tone-${id}"><em>${esc(shortName(id))}</em> <b data-bind="jb-${id}">${esc(formatJb(calc.groups[id].jb))}</b></span>`).join("")}
     </div>
     <div class="day-scroll">
-      <div class="days">
+      <div class="days" style="--day-cols:${ids.length * 2 + 1}">
         <div class="day day-head">${head.map((label) => `<span>${esc(label)}</span>`).join("")}</div>
         ${rows.join("")}
       </div>
@@ -639,7 +771,7 @@ function shortName(id) {
 
 function dayRow(datum) {
   const today = isoDate(new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate());
-  const cells = GROUP_ORDER.map((id) => `
+  const cells = visibleIds().map((id) => `
     <label><span>${esc(shortName(id))} Nettos</span><input inputmode="numeric" autocomplete="off" data-kind="daily" data-date="${datum}" data-gruppe="${id}" data-field="nettos" value="${shown(dailyValue(datum, id, "nettos"), 0)}"></label>
     <label><span>${esc(shortName(id))} Std</span><input inputmode="decimal" autocomplete="off" data-kind="daily" data-date="${datum}" data-gruppe="${id}" data-field="stunden" value="${shown(dailyValue(datum, id, "stunden"), 2)}"></label>`).join("");
   return `<div class="day${datum === today ? " is-today" : ""}" data-date="${datum}"><h3>${esc(dayLabel(datum))}</h3>${cells}<label><span>Krank</span><input inputmode="decimal" autocomplete="off" data-kind="sick" data-date="${datum}" data-field="stunden" value="${shown(sickValue(datum), 2)}"></label></div>`;
@@ -662,6 +794,7 @@ function bar(label, hours, target) {
 }
 
 function renderVertraege() {
+  if (!visibleIds().length) return `<section class="panel"><h2>Vertrag buchen</h2><p class="empty">Keine Kampagne ausgewählt.</p></section>`;
   const datum = defaultDatum();
   return `
     <section class="panel">
@@ -688,7 +821,9 @@ function renderVertraege() {
 }
 
 function groupOptions(selected) {
-  return GROUP_ORDER.map((id) => `<option value="${id}"${id === selected ? " selected" : ""}>${esc(GROUP_RULES[id].label)}</option>`).join("");
+  const ids = visibleIds();
+  const current = ids.includes(selected) ? selected : ids[0];
+  return ids.map((id) => `<option value="${id}"${id === current ? " selected" : ""}>${esc(GROUP_RULES[id].label)}</option>`).join("");
 }
 
 function typOptions(gruppe, selected) {
@@ -727,8 +862,9 @@ function allContractsHtml() {
 }
 
 function sortedContracts() {
+  const ids = new Set(visibleIds());
   return state.contracts
-    .filter((contract) => String(contract.datum || "").startsWith(prefix()))
+    .filter((contract) => ids.has(contract.gruppe) && String(contract.datum || "").startsWith(prefix()))
     .slice()
     .sort((a, b) => String(b.datum).localeCompare(String(a.datum)) || String(b.created_at || "").localeCompare(String(a.created_at || "")));
 }
@@ -867,6 +1003,14 @@ function undoDelete() {
 
 function onField(event) {
   const el = event.target;
+  if (el.dataset.draft === "vorname" || el.dataset.draft === "nachname") {
+    state.draft[el.dataset.draft] = el.value;
+    return;
+  }
+  if (el.dataset.action === "toggle-group") {
+    toggleGroup(el.dataset.id);
+    return;
+  }
   if (el.closest("#book-form")) {
     if (el.name === "gruppe" || el.name === "typ") adaptBookForm();
     updatePreview();
@@ -956,37 +1100,218 @@ function saveContractField(el) {
 
 function saveProfileField(el) {
   const name = el.name;
-  if (!name) return;
-  if (name === "display_name") state.profile.display_name = el.value.slice(0, 80);
+  if (!["vorname", "nachname", "stundenlohn", "ziel_stunden_woche", "ziel_stunden_monat"].includes(name)) return;
+  const next = { ...state.profile };
+  if (name === "vorname" || name === "nachname") next[name] = el.value.slice(0, 40);
   else {
     if (el.value.trim() && parseDeNumber(el.value) == null) return;
     const parsed = parseDeNumber(el.value);
-    state.profile[name] = round2(Math.max(0, parsed ?? (name === "stundenlohn" ? DEFAULT_PROFILE.stundenlohn : 0)));
-    if (parsed == null && el.value.trim() === "") state.profile[name] = name === "stundenlohn" ? DEFAULT_PROFILE.stundenlohn : 0;
+    next[name] = round2(Math.max(0, parsed ?? (name === "stundenlohn" ? DEFAULT_PROFILE.stundenlohn : 0)));
+    if (parsed == null && el.value.trim() === "") next[name] = name === "stundenlohn" ? DEFAULT_PROFILE.stundenlohn : 0;
   }
-  state.profile = normalizeProfile(state.profile);
-  state.profile.id = state.userId;
+  state.profile = applyProfile(next);
   markLocal();
-  state.engine.queue("profiles", {
-    id: state.userId,
-    display_name: state.profile.display_name,
-    stundenlohn: state.profile.stundenlohn,
-    ziel_stunden_woche: state.profile.ziel_stunden_woche,
-    ziel_stunden_monat: state.profile.ziel_stunden_monat,
-  });
+  queueProfile(false);
   paintFigures();
 }
 
 function renderProfile() {
   const profile = state.profile;
+  const draft = { selected: profile.selected_groups, mains: profile.main_groups };
   return `
     <form id="profile-form" class="panel profile-form">
       <h2>Profil</h2>
-      <label>Name <input name="display_name" maxlength="80" value="${esc(profile.display_name)}" autocomplete="name"></label>
+      <label>Vorname <input name="vorname" maxlength="40" required value="${esc(profile.vorname)}" autocomplete="given-name"></label>
+      <label>Nachname <input name="nachname" maxlength="40" required value="${esc(profile.nachname)}" autocomplete="family-name"></label>
       <label>Stundenlohn <input name="stundenlohn" inputmode="decimal" value="${esc(formatNum(profile.stundenlohn, 2))}"></label>
       <label>Ziel pro Woche <input name="ziel_stunden_woche" inputmode="decimal" value="${esc(formatNum(profile.ziel_stunden_woche, 0))}"></label>
       <label>Ziel pro Monat <input name="ziel_stunden_monat" inputmode="decimal" value="${esc(formatNum(profile.ziel_stunden_monat, 0))}"></label>
+      <h2>Kampagnen</h2>
+      <div class="camps">${campaignEditor(draft)}</div>
     </form>`;
+}
+
+function renderOnboarding() {
+  const draft = state.draft;
+  const step = draft.step || 1;
+  const body = step === 1
+    ? `<label>Vorname <input data-draft="vorname" maxlength="40" autocomplete="given-name" value="${esc(draft.vorname)}"></label>
+       <label>Nachname <input data-draft="nachname" maxlength="40" autocomplete="family-name" value="${esc(draft.nachname)}"></label>`
+    : step === 2
+      ? `<div class="camps">${campaignEditor(draft, { rank: false })}</div>`
+      : `<div class="camps">${campaignEditor(draft, { rank: true, onlySelected: true })}</div>`;
+  const title = step === 1 ? "Wie heißt du?" : step === 2 ? "Was telefonierst du?" : "Was ist deine Hauptkampagne?";
+  const hint = step === 3 ? "Mehrere gehen auch. Die oberste steht auf der Übersicht zuerst." : step === 2 ? "Alles, was du telefonierst. Später kannst du eine Kampagne im Profil dazunehmen." : "Vorname und Nachname. Beides bleibt im Profil änderbar.";
+  return `
+    <section class="panel onboard">
+      <p class="kicker">Schritt ${step} von 3</p>
+      <div class="steps-nav" aria-hidden="true">${[1, 2, 3].map((item) => `<span class="${item === step ? "is-now" : item < step ? "is-done" : ""}"></span>`).join("")}</div>
+      <h2>${title}</h2>
+      <p class="lede">${hint}</p>
+      ${body}
+      ${state.draftError ? `<p class="banner is-bad">${esc(state.draftError)}</p>` : ""}
+      <div class="onboard-nav">
+        ${step > 1 ? `<button type="button" class="ghost" data-action="onboard-back">Zurück</button>` : ""}
+        <button type="button" data-action="${step === 3 ? "finish-onboarding" : "onboard-next"}">${step === 3 ? "Los geht’s" : "Weiter"}</button>
+      </div>
+    </section>`;
+}
+
+function campaignEditor(draft, { rank = true, onlySelected = false } = {}) {
+  const ids = onlySelected ? draft.selected : CAMPAIGN_ORDER;
+  return ids.map((id) => {
+    const rules = GROUP_RULES[id];
+    const on = draft.selected.includes(id);
+    const place = draft.mains.indexOf(id);
+    const choice = onlySelected
+      ? `<span class="check"><span><strong>${esc(rules.label)}</strong><small>${esc(rules.subtitle)}</small></span></span>`
+      : `<label class="check"><input type="checkbox" data-action="toggle-group" data-id="${id}" ${on ? "checked" : ""}><span><strong>${esc(rules.label)}</strong><small>${esc(rules.subtitle)}</small></span></label>`;
+    return `
+      <article class="camp ${on ? "is-on" : ""}">
+        ${choice}
+        ${rank && on ? `<div class="rank">
+          <button type="button" data-action="toggle-main" data-id="${id}" class="${place >= 0 ? "is-main" : ""}">${place >= 0 ? `Haupt ${place + 1}` : "Haupt"}</button>
+          ${place >= 0 ? `<button type="button" data-action="main-up" data-id="${id}" aria-label="Höher">↑</button><button type="button" data-action="main-down" data-id="${id}" aria-label="Tiefer">↓</button>` : ""}
+        </div>` : ""}
+      </article>`;
+  }).join("");
+}
+
+function mutateCampaigns(change) {
+  if (state.profile.onboarded === false) {
+    if (!state.draft) state.draft = { step: 1, vorname: "", nachname: "", selected: [], mains: [] };
+    change(state.draft);
+    state.draft.mains = state.draft.mains.filter((id) => state.draft.selected.includes(id));
+    renderView();
+    return;
+  }
+  const draft = { selected: [...state.profile.selected_groups], mains: [...state.profile.main_groups] };
+  change(draft);
+  draft.mains = draft.mains.filter((id) => draft.selected.includes(id));
+  if (!draft.selected.length) return;
+  state.profile = applyProfile({
+    ...state.profile,
+    selected_groups: draft.selected,
+    main_groups: draft.mains,
+    main_group: draft.mains[0] ?? null,
+    onboarded: true,
+  });
+  markLocal();
+  queueProfile(false);
+  renderView();
+}
+
+function toggleGroup(id) {
+  mutateCampaigns((draft) => {
+    if (draft.selected.includes(id)) {
+      if (draft.selected.length === 1 && state.profile.onboarded !== false) return;
+      draft.selected = draft.selected.filter((item) => item !== id);
+    } else if (CAMPAIGN_ORDER.includes(id)) draft.selected = [...draft.selected, id];
+  });
+}
+
+function toggleMain(id) {
+  mutateCampaigns((draft) => {
+    if (!draft.selected.includes(id)) return;
+    draft.mains = draft.mains.includes(id) ? draft.mains.filter((item) => item !== id) : [...draft.mains, id];
+  });
+}
+
+function moveMain(id, direction) {
+  mutateCampaigns((draft) => {
+    const index = draft.mains.indexOf(id);
+    const next = index + direction;
+    if (index < 0 || next < 0 || next >= draft.mains.length) return;
+    const copy = draft.mains.slice();
+    [copy[index], copy[next]] = [copy[next], copy[index]];
+    draft.mains = copy;
+  });
+}
+
+function onboardNext() {
+  const vor = document.querySelector("[data-draft=vorname]");
+  const nach = document.querySelector("[data-draft=nachname]");
+  if (vor) state.draft.vorname = vor.value;
+  if (nach) state.draft.nachname = nach.value;
+  const draft = state.draft;
+  if (draft.step === 1 && (!draft.vorname.trim() || !draft.nachname.trim())) {
+    state.draftError = "Bitte Vorname und Nachname eintragen.";
+    renderView();
+    return;
+  }
+  if (draft.step === 2 && !draft.selected.length) {
+    state.draftError = "Wähle mindestens eine Kampagne.";
+    renderView();
+    return;
+  }
+  state.draftError = "";
+  draft.step = Math.min(3, draft.step + 1);
+  renderView();
+}
+
+function onboardBack() {
+  state.draftError = "";
+  state.draft.step = Math.max(1, state.draft.step - 1);
+  renderView();
+}
+
+function finishOnboarding() {
+  const draft = state.draft || { vorname: "", nachname: "", selected: [], mains: [] };
+  const selected = draft.selected || [];
+  const mains = (draft.mains || []).filter((id) => selected.includes(id));
+  if (!draft.vorname.trim() || !draft.nachname.trim() || !selected.length || !mains.length) {
+    state.draftError = "Bitte mindestens eine Hauptkampagne wählen.";
+    renderView();
+    return;
+  }
+  state.draftError = "";
+  state.justJoined = true;
+  state.profile = applyProfile({
+    ...state.profile,
+    vorname: draft.vorname,
+    nachname: draft.nachname,
+    selected_groups: selected,
+    main_groups: mains,
+    main_group: mains[0],
+    onboarded: true,
+  });
+  state.draft = null;
+  state.view = "uebersicht";
+  markLocal();
+  queueProfile(true);
+  renderView();
+}
+
+function welcomeKey() {
+  return `provisionsdesk.welcome.${state.userId || "demo"}`;
+}
+
+function maybeWelcome() {
+  const modal = document.getElementById("welcome");
+  if (!modal || state.profile.onboarded === false || sessionStorage.getItem(welcomeKey()) || !modal.hidden) return;
+  const calc = currentCalc();
+  const mains = state.profile.main_groups.length ? state.profile.main_groups : visibleIds();
+  document.getElementById("welcome-title").textContent = greeting();
+  document.getElementById("welcome-body").innerHTML = `
+    <div class="welcome-grid">
+      <p><span>Aktuelle Provision</span><strong>${esc(formatEuro(calc.provision))}</strong></p>
+      <p><span>Stunden-Brutto</span><strong>${esc(formatEuro(calc.stundenBrutto))}</strong></p>
+    </div>
+    <ul class="welcome-list">
+      ${mains.map((id) => {
+        const group = calc.groups[id];
+        const ziel = GROUP_RULES[id].nettosPerHour;
+        const rate = group.nettosProStunde == null ? "–" : formatNum(group.nettosProStunde, 1);
+        const quota = ziel == null ? "" : ` / Ziel ${formatNum(ziel, 0)}`;
+        return `<li><strong>${esc(GROUP_RULES[id].label)}</strong><span>${esc(formatJb(group.jb))}</span><span>${esc(rate)} Nettos/Std${esc(quota)}</span></li>`;
+      }).join("")}
+    </ul>`;
+  modal.hidden = false;
+}
+
+function dismissWelcome() {
+  sessionStorage.setItem(welcomeKey(), "1");
+  document.getElementById("welcome").hidden = true;
 }
 
 function renderRules() {
