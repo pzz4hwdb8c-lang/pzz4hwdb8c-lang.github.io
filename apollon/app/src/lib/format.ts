@@ -119,6 +119,16 @@ export function pct(fraction: number | null | undefined, digits = 1): string {
   return `${body} %`
 }
 
+export function signedPct(percent: number | null | undefined, digits = 2): string {
+  if (percent == null || Number.isNaN(percent)) return '—'
+  const body = Math.abs(percent).toLocaleString('de-DE', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })
+  const sign = percent < 0 ? '−' : percent > 0 ? '+' : ''
+  return `${sign}${body} %`
+}
+
 export function plain(value: number | null | undefined, digits = 2): string {
   if (value == null || Number.isNaN(value)) return '—'
   return value.toLocaleString('de-DE', {

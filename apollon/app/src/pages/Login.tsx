@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Emblem } from '../components/Emblem'
+import { ModeBadge } from '../components/ui'
 import { emailForUsername } from '../lib/auth'
+import { DEFAULT_ACCOUNT } from '../lib/model'
 import { supabase } from '../lib/supabase'
 
 export function Login() {
@@ -34,6 +36,9 @@ export function Login() {
             <Emblem size={72} />
             <div className="display mt-5 text-[46px] leading-none text-ink">APOLLON</div>
             <div className="mt-3 text-[12px] tracking-[0.22em] text-mute uppercase">Private Trading Desk</div>
+            <div className="mt-4">
+              <ModeBadge mode="LIVE" account={DEFAULT_ACCOUNT} />
+            </div>
           </div>
           <form onSubmit={submit} className="sweep panel p-7 sm:p-8">
             <h1 className="font-display text-[34px] leading-none tracking-normal">Anmelden</h1>

@@ -50,6 +50,25 @@ export function Chip({
   )
 }
 
+export function ModeBadge({
+  mode,
+  account,
+  className = '',
+}: {
+  mode: string
+  account: string
+  className?: string
+}) {
+  const live = mode.trim().toUpperCase() === 'LIVE'
+  const label = live ? 'LIVE' : mode.trim().toUpperCase() === 'DEMO' ? 'DEMO' : mode.trim().toUpperCase() || 'LIVE'
+  return (
+    <span className={cx('chip num', live ? 'live' : 'gold', className)} title={`${label} · Konto ${account}`}>
+      {live && <span className="live-dot" aria-hidden="true" />}
+      {label} · #{account}
+    </span>
+  )
+}
+
 export function Empty({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="px-2 py-10 text-center">
