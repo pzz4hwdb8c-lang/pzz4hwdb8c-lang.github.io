@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { Emblem } from './components/Emblem'
 import { Shell } from './components/Shell'
 import { profileFromSession } from './lib/auth'
-import { accountView, latestPositions, PAGES, riskView, type PageId } from './lib/model'
+import { accountView, latestPositions, PAGES, primaryAccount, riskView, rulesOf, type PageId } from './lib/model'
 import { supabase } from './lib/supabase'
 import { useDesk } from './lib/useDesk'
 import { Department } from './pages/Department'
@@ -79,7 +79,11 @@ export function App() {
   }, [page, session])
 
   const minute = Math.floor(now.getTime() / 60000)
-  const account = useMemo(() => accountView(data.snapshots, new Date(minute * 60000)), [data.snapshots, minute])
+  const rules = useMemo(() => rulesOf(data), [data])
+  const account = useMemo(
+    () => accountView(data.snapshots, new Date(minute * 60000), rules),
+    [data.snapshots, minute, rules],
+  )
   const positions = useMemo(() => latestPositions(data.positions), [data.positions])
   const risk = useMemo(() => riskView(data, positions.length), [data, positions.length])
   const profile = session ? profileFromSession(session) : null
@@ -118,6 +122,8 @@ export function App() {
           profile={profile}
           now={now}
           live={live}
+          mode={risk.mode}
+          account={primaryAccount(risk.accounts)}
           killSwitch={risk.killSwitch}
           onLogout={() => void supabase.auth.signOut()}
           onRecap={() => setRecap(true)}

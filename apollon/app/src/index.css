@@ -195,6 +195,34 @@ textarea.field {
   background: rgba(214, 178, 110, 0.12);
 }
 
+.chip.live {
+  color: #e7d7b1;
+  border-color: rgba(214, 178, 110, 0.42);
+  background: linear-gradient(180deg, rgba(34, 197, 139, 0.13), rgba(214, 178, 110, 0.08));
+  box-shadow: inset 0 0 0 1px rgba(34, 197, 139, 0.1);
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #3dcc8a;
+  box-shadow: 0 0 0 0 rgba(61, 204, 138, 0.5);
+  animation: live-pulse 2.6s ease-out infinite;
+}
+
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(61, 204, 138, 0.42);
+  }
+  70% {
+    box-shadow: 0 0 0 5px rgba(61, 204, 138, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(61, 204, 138, 0);
+  }
+}
+
 .pos {
   color: #22c58b;
 }

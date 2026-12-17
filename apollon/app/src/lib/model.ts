@@ -3,14 +3,21 @@ import {
   asFraction,
   berlinDay,
   berlinParts,
+  eur,
   firstUrl,
   num,
   parseTime,
+  plain,
 } from './format'
 
-export const BASE_EQUITY = 165.58
-export const TARGET_EQUITY = 500
-export const DEMO_ACCOUNT = '126008707'
+export const BASE_EQUITY = 3
+export const TARGET_EQUITY = 50
+export const DEFAULT_ACCOUNT = '126008520'
+export const MIN_LOT = 0.01
+
+function finiteOr(value: number | null | undefined, fallback: number): number {
+  return value != null && Number.isFinite(value) ? value : fallback
+}
 export const STALE_MS = 20 * 60 * 1000
 
 export const APPROVAL_CHAIN = 'Aristoteles-Setup → Platon News & Entscheidung → Automatische Engine-Limits'
@@ -125,7 +132,10 @@ export type AccountView = {
   freeMargin: number | null
   dayPnl: number | null
   dayBaseLabel: string
+  baseEquity: number
+  targetEquity: number
   totalPnl: number | null
+  returnPct: number | null
   progress: number
   remaining: number | null
   checkedAt: Date | null
@@ -133,7 +143,11 @@ export type AccountView = {
   series: Array<{ t: Date; v: number }>
 }
 
-export function accountView(snapshots: Row[], now: Date): AccountView {
+export function accountView(
+  snapshots: Row[],
+  now: Date,
+  targets: { baseEquity?: number; targetEquity?: number } = {},
+): AccountView {
   const sorted = [...snapshots].sort(
     (a, b) => (parseTime(b.checked_at)?.getTime() ?? 0) - (parseTime(a.checked_at)?.getTime() ?? 0),
   )
@@ -154,16 +168,24 @@ export function accountView(snapshots: Row[], now: Date): AccountView {
     .reverse()
     .map((row) => ({ t: parseTime(row.checked_at), v: num(row.equity) }))
     .filter((point): point is { t: Date; v: number } => Boolean(point.t) && point.v != null)
-  const progress = equity == null ? 0 : Math.max(0, Math.min(1, (equity - BASE_EQUITY) / (TARGET_EQUITY - BASE_EQUITY)))
+  const baseEquity = finiteOr(targets.baseEquity, BASE_EQUITY)
+  const targetEquity = finiteOr(targets.targetEquity, TARGET_EQUITY)
+  const totalPnl = equity == null ? null : equity - baseEquity
+  const returnPct = totalPnl == null || baseEquity === 0 ? null : (totalPnl / baseEquity) * 100
+  const span = targetEquity - baseEquity
+  const progress = equity == null || span === 0 ? (equity != null && equity >= targetEquity ? 1 : 0) : Math.max(0, Math.min(1, (equity - baseEquity) / span))
   return {
     equity,
     balance: num(last?.balance),
     freeMargin: num(last?.free_margin ?? last?.margin_free ?? last?.freeMargin),
     dayPnl: equity != null && base != null ? equity - base : null,
     dayBaseLabel: prior ? 'ggü. Vortagesschluss' : firstToday ? 'ggü. erstem Check heute' : '',
-    totalPnl: equity == null ? null : equity - BASE_EQUITY,
-    progress,
-    remaining: equity == null ? null : Math.max(0, TARGET_EQUITY - equity),
+    baseEquity,
+    targetEquity,
+    totalPnl,
+    returnPct: returnPct != null && Number.isFinite(returnPct) ? returnPct : null,
+    progress: Number.isFinite(progress) ? progress : 0,
+    remaining: equity == null ? null : Math.max(0, targetEquity - equity),
     checkedAt,
     stale: !checkedAt || now.getTime() - checkedAt.getTime() > STALE_MS,
     series,
@@ -290,7 +312,10 @@ export function journal(trades: Row[]): TradeView[] {
     .sort((a, b) => (b.when?.getTime() ?? 0) - (a.when?.getTime() ?? 0))
 }
 
-export type RiskView = {
+export type DeskRules = {
+  baseEquity: number
+  targetEquity: number
+  minLot: number
   source: string
   note: string | null
   mode: string
@@ -307,6 +332,9 @@ export type RiskView = {
   killSwitch: boolean
   killReason: string
   approvalChain: string
+}
+
+export type RiskView = DeskRules & {
   exposure: {
     total: number
     count: number
@@ -318,9 +346,38 @@ export type RiskView = {
   metrics: Row | null
 }
 
+export function normalizeMode(value: unknown): string {
+  const text = String(value ?? '').trim().toUpperCase()
+  if (text === 'DEMO') return 'DEMO'
+  if (!text || text === 'LIVE') return 'LIVE'
+  return text
+}
+
+export function primaryAccount(accounts: string[]): string {
+  return accounts.find(Boolean) || DEFAULT_ACCOUNT
+}
+
+export function modeAccountLabel(mode: string, accounts: string[]): string {
+  return `${normalizeMode(mode)} · #${primaryAccount(accounts)}`
+}
+
+export function capitalNote(rules: Pick<DeskRules, 'accounts' | 'baseEquity' | 'minLot'>): string {
+  return `Konto #${primaryAccount(rules.accounts)} · Startkapital ${eur(rules.baseEquity)} · Mindestgröße ${plain(rules.minLot, 2)} Lot. Positionen auf kleinem Kapital brauchen einen festen Stop-Loss und freie Margin, bevor sie eröffnet werden.`
+}
+
 function readList(value: unknown, fallback: string[]): string[] {
   if (Array.isArray(value) && value.length) return value.map((item) => symKey(item)).filter(Boolean)
   return fallback
+}
+
+function readAccounts(value: unknown, fallback: string[]): string[] {
+  const items = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/[,;]+/) : typeof value === 'number' ? [value] : []
+  const accounts = items.map((item) => String(item).replace(/[^\d]/g, '')).filter(Boolean)
+  return accounts.length ? accounts : fallback
+}
+
+function asRecord(value: unknown): Row {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Row) : {}
 }
 
 function cleanChain(value: unknown): string {
@@ -329,36 +386,84 @@ function cleanChain(value: unknown): string {
   return text
 }
 
+export function rulesOf(data: DeskData): DeskRules {
+  const desk = data.desk ?? {}
+  const rulesRoot = asRecord(desk.desk_rules)
+  const rules = asRecord(rulesRoot.rules ?? rulesRoot)
+  const config = asRecord(rulesRoot.config)
+  const status = asRecord(desk.desk_status)
+  const risk = data.risk ?? {}
+  const settings = asRecord(risk.settings)
+  const hard = asRecord(settings.hard_rules)
+  const exposure = asRecord(risk.exposure)
+  const pick = (...values: unknown[]) => values.find((value) => value !== undefined && value !== null && value !== '')
+  const accounts = readAccounts(
+    pick(
+      hard.allowed_accounts,
+      rules.allowed_accounts,
+      config.allowed_accounts,
+      status.allowed_accounts,
+      settings.allowed_accounts,
+      risk.allowed_accounts,
+      desk.allowed_accounts,
+    ),
+    [DEFAULT_ACCOUNT],
+  )
+  const minLot = num(
+    pick(
+      hard.min_lot,
+      hard.minimum_lot,
+      hard.min_lot_size,
+      rules.min_lot,
+      rules.minimum_lot,
+      rules.min_lot_size,
+      config.min_lot,
+      status.min_lot,
+      settings.min_lot,
+      risk.min_lot,
+      desk.min_lot,
+    ),
+  )
+  return {
+    baseEquity: finiteOr(
+      num(pick(status.base_equity, rules.base_equity, config.base_equity, rulesRoot.base_equity, hard.base_equity, settings.base_equity, risk.base_equity, desk.base_equity)),
+      BASE_EQUITY,
+    ),
+    targetEquity: finiteOr(
+      num(pick(status.target_equity, rules.target_equity, config.target_equity, rulesRoot.target_equity, hard.target_equity, settings.target_equity, risk.target_equity, desk.target_equity)),
+      TARGET_EQUITY,
+    ),
+    minLot: minLot != null && minLot > 0 ? minLot : MIN_LOT,
+    source: String(pick(hard.source, rules.source, config.source, status.source) ?? 'Risk-Engine'),
+    note: (rules.note ?? status.note ?? risk.banner ?? null) as string | null,
+    mode: normalizeMode(
+      pick(hard.trading_mode, rules.trading_mode, config.trading_mode, settings.trading_mode, status.trading_mode, risk.trading_mode, desk.trading_mode) ?? 'LIVE',
+    ),
+    liveUnlocked: Boolean(pick(hard.live_unlocked, rules.live_unlocked, config.live_unlocked, settings.live_unlocked, status.live_unlocked) ?? false),
+    totalMax: asFraction(pick(hard.total_open_risk_max, rules.total_open_risk_max, status.total_open_risk_max, exposure.budget), 0.6),
+    perTradeMax: asFraction(pick(hard.per_trade_hard_max, hard.per_trade_max, rules.per_trade_hard_max, rules.per_trade_max, status.per_trade_max), 0.2),
+    defaultRisk: pick(hard.default_risk_budget, rules.default_risk_budget, status.default_risk_budget) == null
+      ? null
+      : asFraction(pick(hard.default_risk_budget, rules.default_risk_budget, status.default_risk_budget), 0),
+    audMax: asFraction(pick(hard.aud_same_direction_max, rules.aud_same_direction_max, status.aud_same_direction_max, exposure.aud_budget_per_direction), 0.3),
+    dailyLoss: asFraction(pick(hard.daily_loss_limit_pct, rules.daily_loss_limit_pct, status.daily_loss_limit_pct), 0.4),
+    crvMin: num(pick(hard.crv_min, rules.crv_min, status.crv_min)) ?? 2,
+    pairs: readList(pick(hard.allowed_symbols, hard.allowed_pairs, rules.allowed_symbols, rules.allowed_pairs, status.allowed_symbols, status.allowed_pairs), SYMBOLS.map((item) => item.symbol)),
+    accounts,
+    maxOpen: num(pick(hard.max_open_trades, hard.max_open_positions, rules.max_open_trades, rules.max_open_positions, status.max_open_trades)) ?? 3,
+    killSwitch: Boolean(settings.kill_switch || risk.kill_switch || status.kill_switch),
+    killReason: String(settings.kill_switch_reason || risk.kill_switch_reason || status.kill_switch_reason || ''),
+    approvalChain: cleanChain(hard.approval_chain ?? rules.approval_chain ?? status.approval_chain),
+  }
+}
+
 export function riskView(data: DeskData, positionCount: number): RiskView {
-  const rulesRoot = (data.desk.desk_rules ?? {}) as Row
-  const rules = (rulesRoot.rules ?? rulesRoot ?? {}) as Row
-  const config = (rulesRoot.config ?? {}) as Row
-  const settings = ((data.risk?.settings ?? {}) as Row) || {}
-  const hard = (settings.hard_rules ?? {}) as Row
-  const exposure = ((data.risk?.exposure ?? {}) as Row) || {}
-  const pick = (...values: unknown[]) => values.find((value) => value !== undefined && value !== null)
+  const rules = rulesOf(data)
+  const exposure = asRecord(data.risk?.exposure)
   const orders = Array.isArray(exposure.orders) ? (exposure.orders as Row[]) : []
   const perTrade = orders.reduce((max, order) => Math.max(max, asFraction(order.risk_pct ?? order.risk, 0)), 0)
-  const accounts = readList(pick(hard.allowed_accounts, rules.allowed_accounts, config.allowed_accounts), [DEMO_ACCOUNT])
   return {
-    source: String(pick(hard.source, rules.source, config.source) ?? 'Risk-Engine'),
-    note: (rules.note ?? data.risk?.banner ?? null) as string | null,
-    mode: String(pick(hard.trading_mode, rules.trading_mode, config.trading_mode, settings.trading_mode) ?? 'DEMO'),
-    liveUnlocked: Boolean(pick(hard.live_unlocked, rules.live_unlocked, config.live_unlocked, settings.live_unlocked) ?? false),
-    totalMax: asFraction(pick(hard.total_open_risk_max, rules.total_open_risk_max, exposure.budget), 0.6),
-    perTradeMax: asFraction(pick(hard.per_trade_hard_max, hard.per_trade_max, rules.per_trade_hard_max, rules.per_trade_max), 0.2),
-    defaultRisk: pick(hard.default_risk_budget, rules.default_risk_budget) == null
-      ? null
-      : asFraction(pick(hard.default_risk_budget, rules.default_risk_budget), 0),
-    audMax: asFraction(pick(hard.aud_same_direction_max, rules.aud_same_direction_max, exposure.aud_budget_per_direction), 0.3),
-    dailyLoss: asFraction(pick(hard.daily_loss_limit_pct, rules.daily_loss_limit_pct), 0.4),
-    crvMin: num(pick(hard.crv_min, rules.crv_min)) ?? 2,
-    pairs: readList(pick(hard.allowed_symbols, hard.allowed_pairs, rules.allowed_symbols, rules.allowed_pairs), SYMBOLS.map((item) => item.symbol)),
-    accounts: accounts.length ? accounts : [DEMO_ACCOUNT],
-    maxOpen: num(pick(hard.max_open_trades, hard.max_open_positions, rules.max_open_trades, rules.max_open_positions)) ?? 3,
-    killSwitch: Boolean(settings.kill_switch || data.risk?.kill_switch),
-    killReason: String(settings.kill_switch_reason || data.risk?.kill_switch_reason || ''),
-    approvalChain: cleanChain(hard.approval_chain ?? rules.approval_chain),
+    ...rules,
     exposure: {
       total: asFraction(exposure.total_risk_pct, 0),
       count: num(exposure.count) ?? positionCount,
@@ -367,7 +472,7 @@ export function riskView(data: DeskData, positionCount: number): RiskView {
       perTrade,
       orders,
     },
-    metrics: (data.desk.desk_metrics as Row | undefined) ?? null,
+    metrics: data.desk.desk_metrics == null ? null : asRecord(data.desk.desk_metrics),
   }
 }
 

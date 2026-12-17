@@ -1,6 +1,6 @@
-import { Chip, Empty, Meter, Panel } from '../components/ui'
+import { Chip, Empty, Meter, ModeBadge, Panel } from '../components/ui'
 import { asFraction, eur, formatBerlin, pct, plain } from '../lib/format'
-import { SYMBOLS, symbolLabel, type AccountView, type RiskView } from '../lib/model'
+import { capitalNote, primaryAccount, SYMBOLS, symbolLabel, type AccountView, type RiskView } from '../lib/model'
 
 export function Risk({ account, risk }: { account: AccountView; risk: RiskView }) {
   const equity = account.equity
@@ -21,10 +21,10 @@ export function Risk({ account, risk }: { account: AccountView; risk: RiskView }
   return (
     <div className="page-enter space-y-6">
       <div className="flex flex-wrap gap-2">
-        <Chip tone="gold">Modus {risk.mode}</Chip>
-        <Chip tone={risk.liveUnlocked ? 'neg' : 'pos'}>{risk.liveUnlocked ? 'LIVE freigeschaltet' : 'LIVE gesperrt'}</Chip>
+        <ModeBadge mode={risk.mode} account={primaryAccount(risk.accounts)} />
+        <Chip tone={risk.liveUnlocked ? 'neg' : 'pos'}>{risk.liveUnlocked ? 'Engine freigeschaltet' : 'Engine gesperrt'}</Chip>
         <Chip tone={risk.killSwitch ? 'neg' : ''}>Kill-Switch {risk.killSwitch ? `aktiv${risk.killReason ? ` · ${risk.killReason}` : ''}` : 'inaktiv'}</Chip>
-        <Chip>Demo #{risk.accounts.join(', #')}</Chip>
+        <Chip><span className="num">Startkapital {eur(risk.baseEquity)}</span></Chip>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-12">
@@ -61,6 +61,10 @@ export function Risk({ account, risk }: { account: AccountView; risk: RiskView }
         <Panel className="xl:col-span-5" eyebrow="Governance" title="Aktive Regeln" right={<Chip>{risk.source}</Chip>}>
           <dl className="divide-y divide-white/7 text-[13.5px]">
             {[
+              ['Konto', `#${risk.accounts.join(', #')}`, ''],
+              ['Startkapital', eur(risk.baseEquity), ''],
+              ['Zielkapital', eur(risk.targetEquity), ''],
+              ['Mindestlot', `${plain(risk.minLot, 2)} Lot`, ''],
               ['Gesamtrisiko', `max. ${pct(risk.totalMax, 0)}`, equity == null ? '' : `≈ ${eur(equity * risk.totalMax)}`],
               ['Je Trade', `max. ${pct(risk.perTradeMax, 0)}`, equity == null ? '' : `≈ ${eur(equity * risk.perTradeMax)}`],
               ['AUD gleiche Richtung', `max. ${pct(risk.audMax, 0)}`, ''],
@@ -106,6 +110,11 @@ export function Risk({ account, risk }: { account: AccountView; risk: RiskView }
           })}
         </div>
       </Panel>
+
+      <div className="rounded-2xl border border-gold/30 bg-gold/5 px-5 py-4 text-[13.5px] leading-relaxed text-ink/85">
+        <span className="text-gold-2">Kleines Konto. </span>
+        {capitalNote(risk)}
+      </div>
 
       {risk.note && (
         <div className="rounded-2xl border border-gold/30 bg-gold/5 px-5 py-4 text-[13.5px] leading-relaxed text-ink/85">

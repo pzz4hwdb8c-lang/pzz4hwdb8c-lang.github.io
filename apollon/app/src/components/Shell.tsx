@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import { CandlestickChart, Info, Landmark, LayoutDashboard, LineChart, LogOut, Newspaper, Shield } from 'lucide-react'
 import { Emblem } from './Emblem'
+import { ModeBadge } from './ui'
 import { berlinClock, cx, displayName } from '../lib/format'
+import { modeAccountLabel } from '../lib/model'
 import type { Profile } from '../lib/auth'
 import type { PageId } from '../lib/model'
 import { forexSession } from '../lib/model'
@@ -32,6 +34,8 @@ export function Shell({
   profile,
   now,
   live,
+  mode,
+  account,
   killSwitch,
   onLogout,
   onRecap,
@@ -42,6 +46,8 @@ export function Shell({
   profile: Profile
   now: Date
   live: boolean
+  mode: string
+  account: string
   killSwitch: boolean
   onLogout: () => void
   onRecap: () => void
@@ -99,7 +105,7 @@ export function Shell({
               <h1 className="font-display text-[30px] leading-none tracking-normal text-ink">Willkommen, {name}</h1>
             </div>
             <div className="ml-auto flex items-center gap-2">
-              <span className="chip gold hidden sm:inline-flex">DEMO #{'126008707'}</span>
+              <ModeBadge mode={mode} account={account} className="hidden sm:inline-flex" />
               <span className="chip hidden md:inline-flex" title={live ? 'Realtime verbunden' : 'Realtime getrennt'}>
                 <span className={cx('h-1.5 w-1.5 rounded-full', live ? 'bg-profit' : 'bg-mute')} />
                 {live ? 'Live' : 'Sync'}
@@ -121,11 +127,12 @@ export function Shell({
               <div className="text-[11px] tracking-[0.14em] text-mute uppercase">{TITLES[page]}</div>
               <div className="font-display text-[26px] leading-none">Willkommen, {name}</div>
             </div>
-            <div className="text-right">
+            <div className="flex flex-col items-end text-right">
               <div className="num text-[12px]">
                 {berlinClock(now)} <span className="text-mute">MEZ</span>
               </div>
               <div className="mt-1 text-[11px] text-gold-2">{session.label}</div>
+              <ModeBadge mode={mode} account={account} className="mt-1.5 sm:hidden" />
             </div>
           </div>
           {killSwitch && (
@@ -136,7 +143,7 @@ export function Shell({
         </header>
         <main className="px-4 py-6 pb-28 sm:px-6 lg:px-8 lg:py-8 lg:pb-10">{children}</main>
         <footer className="mx-4 mb-24 flex flex-wrap gap-x-6 gap-y-1 border-t border-white/7 pt-4 text-[11.5px] text-mute sm:mx-6 lg:mx-8 lg:mb-8">
-          <span>Apollon Trading Desk · nur Demo #126008707</span>
+          <span>Apollon Trading Desk · {modeAccountLabel(mode, [account])}</span>
           <span>Kontostand per Terminal-Übertrag · Kurse Yahoo Finance (DELAYED)</span>
           <span>Zeiten in Europe/Berlin</span>
         </footer>

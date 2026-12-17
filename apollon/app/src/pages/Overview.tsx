@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react'
 import { CountUp } from '../components/CountUp'
 import { EquityCurve } from '../components/EquityCurve'
-import { Chip, Empty, Panel } from '../components/ui'
-import { cx, eur, formatBerlin, pct, plain, price, priceDigits, relative } from '../lib/format'
+import { Chip, Empty, ModeBadge, Panel } from '../components/ui'
+import { cx, eur, formatBerlin, pct, plain, price, priceDigits, relative, signedPct } from '../lib/format'
 import {
-  BASE_EQUITY,
-  TARGET_EQUITY,
   activityLine,
   buildNews,
   entriesFor,
   forexSession,
   journal,
   KIND_LABELS,
+  modeAccountLabel,
+  primaryAccount,
   tradeKindLabel,
   type AccountView,
   type DeskData,
@@ -42,7 +42,7 @@ function Kpi({
       <div className={cx('num mt-2 text-[26px] leading-none sm:text-[28px]', tone)}>
         <CountUp value={value} format={format} />
       </div>
-      <div className="mt-2.5 text-[12px] text-mute">{sub}</div>
+      <div className="num mt-2.5 text-[12px] font-normal tracking-normal text-mute">{sub}</div>
     </div>
   )
 }
@@ -97,29 +97,34 @@ export function Overview({
         </Chip>
         <Chip>{account.checkedAt ? `Letzter Check ${formatBerlin(account.checkedAt, 'short')} · ${relative(account.checkedAt, now)}` : 'Letzter Check —'}</Chip>
         <Chip tone={session.open ? 'gold' : ''}>{session.open ? `Forex geöffnet · ${session.label}` : 'Forex geschlossen'}</Chip>
-        <Chip tone="gold">Modus {risk.mode}{risk.liveUnlocked ? '' : ' · LIVE gesperrt'}</Chip>
+        <ModeBadge mode={risk.mode} account={primaryAccount(risk.accounts)} />
+        {!risk.liveUnlocked && <Chip>Engine gesperrt</Chip>}
         {risk.killSwitch && <Chip tone="neg">Kill-Switch aktiv</Chip>}
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
-        <Kpi label="Equity" value={account.equity} format={(value) => eur(value)} sub={`Demo #${risk.accounts[0] || '126008707'}`} tone="text-gold-2" delay={40} />
+        <Kpi label="Equity" value={account.equity} format={(value) => eur(value)} sub={modeAccountLabel(risk.mode, risk.accounts)} tone="text-gold-2" delay={40} />
         <Kpi label="Kontostand" value={account.balance} format={(value) => eur(value)} sub="Balance" delay={80} />
         <Kpi label="Freie Margin" value={account.freeMargin} format={(value) => eur(value)} sub="Verfügbar" delay={120} />
         <Kpi label="Tages-P&L" value={account.dayPnl} format={(value) => eur(value, 2, true)} sub={account.dayBaseLabel || 'kein Vergleichswert'} tone={tone(account.dayPnl)} delay={160} />
-        <Kpi label="Gesamt-P&L" value={account.totalPnl} format={(value) => eur(value, 2, true)} sub={`seit ${eur(BASE_EQUITY)} · Ziel ${eur(TARGET_EQUITY, 0)}`} tone={tone(account.totalPnl)} delay={200} />
+        <Kpi label="Gesamt-P&L" value={account.totalPnl} format={(value) => eur(value, 2, true)} sub={`seit ${eur(account.baseEquity)} · ${signedPct(account.returnPct)} · Ziel ${eur(account.targetEquity)}`} tone={tone(account.totalPnl)} delay={200} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-12">
         <Panel className="xl:col-span-8" eyebrow="Verlauf" title="Equity-Kurve" delay={80}>
           <EquityCurve series={account.series} />
         </Panel>
-        <Panel className="xl:col-span-4" eyebrow="Ziel" title={`${eur(BASE_EQUITY)} → ${eur(TARGET_EQUITY, 0)}`} delay={120}>
-          <div className="num text-[28px] text-gold-2">{pct(account.progress, 1)}</div>
+        <Panel className="xl:col-span-4" eyebrow="Ziel" title={`${eur(account.baseEquity)} → ${eur(account.targetEquity)}`} delay={120}>
+          <div className="num text-[28px] text-gold-2">{pct(account.progress, 2)}</div>
           <div className="bar gold mt-4">
-            <i style={{ width: `${(account.progress * 100).toFixed(1)}%` }} />
+            <i style={{ width: `${(Number.isFinite(account.progress) ? account.progress * 100 : 0).toFixed(2)}%` }} />
+          </div>
+          <div className="mt-3 flex items-baseline justify-between gap-3 text-[13px]">
+            <span className="text-mute">Rendite auf Startkapital</span>
+            <span className={cx('num', tone(account.returnPct))}>{signedPct(account.returnPct)}</span>
           </div>
           <p className="mt-3 text-[13px] text-mute">
-            {account.remaining == null ? 'Kein Equity-Wert.' : account.remaining === 0 ? 'Ziel erreicht.' : `Noch ${eur(account.remaining)} bis ${eur(TARGET_EQUITY, 0)}.`}
+            {account.remaining == null ? 'Kein Equity-Wert.' : account.remaining === 0 ? 'Ziel erreicht.' : `Noch ${eur(account.remaining)} bis ${eur(account.targetEquity)}.`}
           </p>
           <div className="mt-5 space-y-3 text-[13px]">
             {session.sessions.map((item) => (

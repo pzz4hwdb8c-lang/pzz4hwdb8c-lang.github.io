@@ -1,6 +1,6 @@
-import { Panel } from '../components/ui'
-import { eur, formatBerlin, pct, plain } from '../lib/format'
-import { BASE_EQUITY, TARGET_EQUITY, type AccountView, type RiskView } from '../lib/model'
+import { ModeBadge, Panel } from '../components/ui'
+import { eur, formatBerlin, pct, plain, signedPct } from '../lib/format'
+import { capitalNote, primaryAccount, type AccountView, type RiskView } from '../lib/model'
 
 export function Info({ account, risk }: { account: AccountView; risk: RiskView }) {
   return (
@@ -41,42 +41,56 @@ export function Info({ account, risk }: { account: AccountView; risk: RiskView }
       </Panel>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel eyebrow="Sicherheit" title="Nur Demo">
+        <Panel
+          eyebrow="Sicherheit"
+          title={risk.mode.toUpperCase() === 'DEMO' ? 'Demo-Konto' : 'Live-Konto'}
+          right={<ModeBadge mode={risk.mode} account={primaryAccount(risk.accounts)} />}
+        >
           <dl className="divide-y divide-white/7 text-[13.5px]">
             {[
-              ['Konto', `Demo #${risk.accounts.join(', #')}`],
+              ['Konto', `#${risk.accounts.join(', #')}`],
               ['Modus', risk.mode],
+              ['Startkapital', eur(risk.baseEquity)],
+              ['Zielkapital', eur(risk.targetEquity)],
+              ['Mindestlot', `${plain(risk.minLot, 2)} Lot`],
+              ['Equity', account.equity == null ? '—' : eur(account.equity)],
+              ['Gesamt-P&L', eur(account.totalPnl, 2, true)],
+              ['Rendite', signedPct(account.returnPct)],
               ['Live-Handel', risk.liveUnlocked ? 'freigeschaltet' : 'gesperrt'],
               ['Kill-Switch', risk.killSwitch ? 'aktiv' : 'inaktiv'],
-              ['Equity', account.equity == null ? '—' : eur(account.equity)],
-              ['Start', eur(BASE_EQUITY)],
-              ['Ziel', eur(TARGET_EQUITY, 0)],
               ['Letzter Übertrag', account.checkedAt ? formatBerlin(account.checkedAt, 'full') : '—'],
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between gap-4 py-2.5">
                 <dt className="text-mute">{label}</dt>
-                <dd className="text-right text-ink">{value}</dd>
+                <dd className="num text-right text-ink">{value}</dd>
               </div>
             ))}
           </dl>
-          <p className="mt-4 text-[13px] leading-relaxed text-mute">
-            Dieses Desk erteilt keine Live-Orders. Echtgeld bleibt gesperrt, bis der Inhaber es ausdrücklich öffnet. Der Kill-Switch stoppt neues Risiko unabhängig von einer einzelnen Freigabe.
+          <p className="mt-4 text-[13px] leading-relaxed text-mute">{capitalNote(risk)}</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-mute">
+            {risk.liveUnlocked
+              ? 'Die Engine darf Orders senden. Der Kill-Switch stoppt neues Risiko unabhängig von einer einzelnen Freigabe.'
+              : 'Dieses Desk zeigt das Konto, sendet aber selbst keine Orders, solange die Engine gesperrt ist. Der Kill-Switch stoppt neues Risiko unabhängig von einer einzelnen Freigabe.'}
           </p>
         </Panel>
         <Panel eyebrow="Regeln" title="Grenzen">
           <dl className="divide-y divide-white/7 text-[13.5px]">
             {[
+              ['Konto', `#${primaryAccount(risk.accounts)}`],
+              ['Startkapital', eur(risk.baseEquity)],
+              ['Mindestlot', `${plain(risk.minLot, 2)} Lot`],
               ['Gesamtrisiko', `max. ${pct(risk.totalMax, 0)}`],
               ['Je Trade', `max. ${pct(risk.perTradeMax, 0)}`],
               ['AUD je Richtung', `max. ${pct(risk.audMax, 0)}`],
               ['Tagesverlust', pct(risk.dailyLoss, 0)],
               ['Offene Trades', `max. ${risk.maxOpen}`],
               ['CRV', `mindestens 1:${plain(risk.crvMin, 0)}`],
+              ['Stop-Loss', 'Pflicht bei kleinem Kapital'],
               ['Kette', risk.approvalChain],
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between gap-4 py-2.5">
                 <dt className="shrink-0 text-mute">{label}</dt>
-                <dd className="text-right text-ink">{value}</dd>
+                <dd className="num text-right text-ink">{value}</dd>
               </div>
             ))}
           </dl>
@@ -95,10 +109,10 @@ export function Info({ account, risk }: { account: AccountView; risk: RiskView }
 
       <Panel eyebrow="Vision & Ausblick" title="Was als Nächstes kommt">
         <p className="text-[13.5px] leading-relaxed text-ink/80">
-          Das Desk bleibt vorerst ein geschlossener Raum mit einem Demo-Konto. Vorgesehen ist eine echte Mehrbenutzer-Registrierung: eigene Zugänge, klare Rollen und getrennte Schreibrechte, ohne dass sich die Inhaber-Sitzung teilen muss.
+          Das Desk bleibt ein geschlossener Raum für das Konto #{primaryAccount(risk.accounts)}. Vorgesehen ist eine echte Mehrbenutzer-Registrierung: eigene Zugänge, klare Rollen und getrennte Schreibrechte, ohne dass sich die Inhaber-Sitzung teilen muss.
         </p>
         <p className="mt-3 text-[13.5px] leading-relaxed text-ink/80">
-          Danach soll ein Broker-Konto angebunden werden können — weiterhin hinter denselben Limits, demselben Kill-Switch und derselben Freigabekette. Bis diese Schwelle ausdrücklich geöffnet ist, bleibt Live gesperrt und jede Zahl auf diesem Schirm eine Demo-Zahl.
+          Weitere Broker-Konten bleiben hinter denselben Limits, demselben Kill-Switch und derselben Freigabekette. Startkapital {eur(risk.baseEquity)}, Ziel {eur(risk.targetEquity)}, Mindestgröße {plain(risk.minLot, 2)} Lot: auf diesem Kapital zählt die Stop-Loss-Disziplin vor jedem neuen Trade.
         </p>
       </Panel>
     </div>
