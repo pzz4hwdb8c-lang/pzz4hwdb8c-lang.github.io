@@ -46,9 +46,8 @@ export function News({ data }: { data: DeskData }) {
   return (
     <div className="page-enter space-y-6">
       <section className="reveal max-w-3xl">
-        <div className="text-[11px] tracking-[0.16em] text-gold-2 uppercase">X-Intelligence</div>
-        <h2 className="font-display mt-2 text-[40px] leading-none tracking-normal">News</h2>
-        <p className="mt-3 text-[14.5px] leading-relaxed text-mute">
+        <div className="text-[13px] font-medium text-gold">X-Intelligence</div>
+        <p className="mt-2 text-[15px] leading-relaxed text-mute">
           Platon und Aristoteles beobachten X fortlaufend auf Forex, Gold und Makro. Dieser Hub bündelt die importierten Meldungen mit den News, Events und Warnungen beider Abteilungen.
         </p>
       </section>
@@ -128,8 +127,8 @@ export function News({ data }: { data: DeskData }) {
 function SourceBadge({ source, label }: { source: 'x' | 'platon' | 'aristoteles' | 'other'; label: string }) {
   if (source === 'x') {
     return (
-      <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-white/10 bg-white/4 px-2 text-[11px] tracking-wide text-ink">
-        <span className="grid h-3.5 w-3.5 place-items-center rounded-[3px] border border-white/20 font-mono text-[10px] leading-none">X</span>
+      <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-separator bg-canvas px-2 text-[11px] tracking-wide text-ink">
+        <span className="grid h-3.5 w-3.5 place-items-center rounded-[3px] border border-separator font-mono text-[10px] leading-none">X</span>
         X
       </span>
     )

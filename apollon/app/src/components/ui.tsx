@@ -23,8 +23,8 @@ export function Panel({
       {(eyebrow || title || right) && (
         <div className="flex items-start justify-between gap-4 px-5 pt-5 pb-4">
           <div className="min-w-0">
-            {eyebrow && <div className="text-[11px] uppercase tracking-[0.16em] text-mute">{eyebrow}</div>}
-            {title && <h2 className="mt-1 text-[16px] font-semibold tracking-tight text-ink">{title}</h2>}
+            {eyebrow && <div className="text-[13px] font-medium text-mute">{eyebrow}</div>}
+            {title && <h2 className="mt-0.5 text-[17px] font-semibold tracking-tight text-ink">{title}</h2>}
           </div>
           {right && <div className="flex flex-wrap items-center justify-end gap-2">{right}</div>}
         </div>
@@ -72,8 +72,8 @@ export function ModeBadge({
 export function Empty({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="px-2 py-10 text-center">
-      <div className="mx-auto mb-3 h-px w-10 bg-gold/70" />
-      <div className="text-[14px] text-ink/90">{title}</div>
+      <div className="mx-auto mb-3 h-8 w-8 rounded-full bg-canvas" />
+      <div className="text-[15px] font-medium text-ink">{title}</div>
       {hint && <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-relaxed text-mute">{hint}</p>}
     </div>
   )
@@ -164,7 +164,7 @@ export function Disclosure({
 }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
-    <div className="border-t border-white/7 first:border-t-0">
+    <div className="border-t border-separator first:border-t-0">
       <button type="button" className="flex w-full items-center justify-between gap-3 py-3.5 text-left" onClick={() => setOpen((value) => !value)}>
         <span className="text-[13.5px] font-medium">{title}</span>
         <span className="flex items-center gap-3 text-mute">

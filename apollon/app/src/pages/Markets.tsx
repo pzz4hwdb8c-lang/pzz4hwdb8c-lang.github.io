@@ -47,7 +47,7 @@ export function Markets({ now, data, positions }: { now: Date; data: DeskData; p
         bodyClass="px-2 pb-3 sm:px-4"
       >
         <CandleChart symbol={symbol} candles={data.candles} positions={positions} quote={quotePrice} />
-        <div className="px-3 pt-3 text-[12px] text-mute">EMA 9 und EMA 20 in Gold, SMA 20 gepunktet. Einstieg, Stop und Ziel aus offenen Positionen.</div>
+        <div className="px-3 pt-3 text-[12px] text-mute">EMA 9 in Blau, EMA 20 in Indigo, SMA 20 gepunktet. Einstieg, Stop und Ziel aus offenen Positionen.</div>
       </Panel>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -69,7 +69,7 @@ export function Markets({ now, data, positions }: { now: Date; data: DeskData; p
                       ['RSI 30', plain(num(row.rsi30), 1)],
                       ['Trend', String(row.trend || row.signal || '—')],
                     ].map(([label, value]) => (
-                      <div key={label} className="flex items-baseline justify-between border-b border-white/6 pb-1.5">
+                      <div key={label} className="flex items-baseline justify-between border-b border-separator pb-1.5">
                         <dt className="text-mute">{label}</dt>
                         <dd className="num">{value}</dd>
                       </div>

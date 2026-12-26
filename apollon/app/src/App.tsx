@@ -105,7 +105,7 @@ export function App() {
       <div className="grid min-h-screen place-items-center">
         <div className="text-center">
           <Emblem size={56} />
-          <div className="display mt-4 text-[28px] tracking-[0.22em]">APOLLON</div>
+          <div className="large-title mt-4 text-[28px]">Apollon</div>
         </div>
       </div>
     )
@@ -129,7 +129,7 @@ export function App() {
           onRecap={() => setRecap(true)}
         >
           {error && (
-            <div className="mb-4 rounded-xl border border-loss/30 bg-loss/8 px-4 py-3 text-[13px] text-[#ffd0d3]">
+            <div className="mb-4 rounded-xl bg-loss/10 px-4 py-3 text-[13px] text-loss">
               Daten unvollständig: {error}
             </div>
           )}

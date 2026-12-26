@@ -38,7 +38,7 @@ function Kpi({
 }) {
   return (
     <div className="panel card-hover reveal p-4 sm:p-5" style={{ animationDelay: `${delay}ms` }}>
-      <div className="text-[11px] tracking-[0.16em] text-mute uppercase">{label}</div>
+      <div className="text-[13px] font-medium text-mute">{label}</div>
       <div className={cx('num mt-2 text-[26px] leading-none sm:text-[28px]', tone)}>
         <CountUp value={value} format={format} />
       </div>
@@ -246,7 +246,7 @@ export function Overview({
         {data.activity.length === 0 ? (
           <Empty title="Keine Ereignisse im Protokoll" />
         ) : (
-          <ul className="divide-y divide-white/7">
+          <ul className="divide-y divide-separator">
             {data.activity.slice(0, 8).map((row, index) => {
               const line = activityLine(row)
               return (
@@ -269,7 +269,7 @@ export function Overview({
 function DeptCard({ title, meta, body, action, onClick }: { title: string; meta: string; body: string; action: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="panel card-hover reveal p-5 text-left">
-      <div className="text-[11px] tracking-[0.16em] text-gold-2 uppercase">{title}</div>
+      <div className="text-[13px] font-medium text-gold">{title}</div>
       <div className="num mt-1 text-[11px] text-mute">{meta}</div>
       <p className="mt-2 line-clamp-3 min-h-[3.6em] text-[13.5px] leading-relaxed text-ink/85">{body}</p>
       <div className="mt-4 text-[12.5px] text-gold-2">{action}</div>

@@ -70,30 +70,30 @@ export function CandleChart({
       height,
       layout: {
         background: { type: ColorType.Solid, color: 'transparent' },
-        textColor: '#8A90A0',
-        fontFamily: '"JetBrains Mono", ui-monospace, monospace',
+        textColor: '#8E8E93',
+        fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, sans-serif',
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: 'rgba(255,255,255,0.04)' },
-        horzLines: { color: 'rgba(255,255,255,0.04)' },
+        vertLines: { color: 'rgba(60,60,67,0.08)' },
+        horzLines: { color: 'rgba(60,60,67,0.08)' },
       },
-      rightPriceScale: { borderColor: 'rgba(255,255,255,0.07)' },
-      timeScale: { borderColor: 'rgba(255,255,255,0.07)', timeVisible: true, secondsVisible: false },
+      rightPriceScale: { borderColor: 'rgba(60,60,67,0.16)' },
+      timeScale: { borderColor: 'rgba(60,60,67,0.16)', timeVisible: true, secondsVisible: false },
       crosshair: {
         mode: CrosshairMode.Normal,
-        vertLine: { color: 'rgba(214,178,110,0.35)', labelBackgroundColor: '#141720' },
-        horzLine: { color: 'rgba(214,178,110,0.35)', labelBackgroundColor: '#141720' },
+        vertLine: { color: 'rgba(0,122,255,0.35)', labelBackgroundColor: '#1C1C1E' },
+        horzLine: { color: 'rgba(0,122,255,0.35)', labelBackgroundColor: '#1C1C1E' },
       },
       localization: { locale: 'de-DE' },
     })
     const series = chart.addCandlestickSeries({
-      upColor: '#22C58B',
-      downColor: '#E5535B',
-      borderUpColor: '#22C58B',
-      borderDownColor: '#E5535B',
-      wickUpColor: '#22C58B',
-      wickDownColor: '#E5535B',
+      upColor: '#34C759',
+      downColor: '#FF3B30',
+      borderUpColor: '#34C759',
+      borderDownColor: '#FF3B30',
+      wickUpColor: '#34C759',
+      wickDownColor: '#FF3B30',
       priceLineVisible: false,
       priceFormat: { type: 'price', precision: digits, minMove: 10 ** -digits },
     })
@@ -106,17 +106,17 @@ export function CandleChart({
       if (points.length < 2) return
       chart.addLineSeries({ color, lineWidth: 1, lineStyle: style, priceLineVisible: false, lastValueVisible: false }).setData(points)
     }
-    line(9, true, '#E8CB90', LineStyle.Solid)
-    line(20, true, 'rgba(214,178,110,0.55)', LineStyle.Solid)
-    line(20, false, 'rgba(138,144,160,0.7)', LineStyle.Dotted)
+    line(9, true, '#007AFF', LineStyle.Solid)
+    line(20, true, 'rgba(88,86,214,0.85)', LineStyle.Solid)
+    line(20, false, 'rgba(142,142,147,0.9)', LineStyle.Dotted)
     const key = symKey(symbol)
     for (const position of positions) {
       if (symKey(position.symbol) !== key) continue
-      if (position.entry != null) series.createPriceLine({ price: position.entry, color: '#E8CB90', lineWidth: 1, lineStyle: LineStyle.Solid, title: 'Einstieg', axisLabelVisible: true })
-      if (position.sl != null) series.createPriceLine({ price: position.sl, color: '#E5535B', lineWidth: 1, lineStyle: LineStyle.Dashed, title: 'SL', axisLabelVisible: true })
-      if (position.tp != null) series.createPriceLine({ price: position.tp, color: '#22C58B', lineWidth: 1, lineStyle: LineStyle.Dashed, title: 'TP', axisLabelVisible: true })
+      if (position.entry != null) series.createPriceLine({ price: position.entry, color: '#007AFF', lineWidth: 1, lineStyle: LineStyle.Solid, title: 'Einstieg', axisLabelVisible: true })
+      if (position.sl != null) series.createPriceLine({ price: position.sl, color: '#FF3B30', lineWidth: 1, lineStyle: LineStyle.Dashed, title: 'SL', axisLabelVisible: true })
+      if (position.tp != null) series.createPriceLine({ price: position.tp, color: '#34C759', lineWidth: 1, lineStyle: LineStyle.Dashed, title: 'TP', axisLabelVisible: true })
     }
-    if (quote != null) series.createPriceLine({ price: quote, color: '#F5F3EE', lineWidth: 1, lineStyle: LineStyle.Dotted, title: 'Quote', axisLabelVisible: true })
+    if (quote != null) series.createPriceLine({ price: quote, color: '#1C1C1E', lineWidth: 1, lineStyle: LineStyle.Dotted, title: 'Quote', axisLabelVisible: true })
     chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, data.length - 160), to: data.length + 3 })
     const observer = new ResizeObserver(() => chart.applyOptions({ width: node.clientWidth }))
     observer.observe(node)

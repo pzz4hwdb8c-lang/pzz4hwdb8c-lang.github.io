@@ -59,7 +59,7 @@ export function Risk({ account, risk }: { account: AccountView; risk: RiskView }
           )}
         </Panel>
         <Panel className="xl:col-span-5" eyebrow="Governance" title="Aktive Regeln" right={<Chip>{risk.source}</Chip>}>
-          <dl className="divide-y divide-white/7 text-[13.5px]">
+          <dl className="divide-y divide-separator text-[13.5px]">
             {[
               ['Konto', `#${risk.accounts.join(', #')}`, ''],
               ['Startkapital', eur(risk.baseEquity), ''],
@@ -89,7 +89,7 @@ export function Risk({ account, risk }: { account: AccountView; risk: RiskView }
       <Panel eyebrow="Freigabe" title="Entscheidungskette">
         <ol className="grid gap-3 md:grid-cols-3">
           {steps.map((step, index) => (
-            <li key={step} className="rounded-xl border border-white/7 bg-canvas p-4">
+            <li key={step} className="rounded-xl border border-separator bg-canvas p-4">
               <div className="num text-[11px] text-gold-2">0{index + 1}</div>
               <div className="mt-2 text-[14px] leading-snug">{step}</div>
             </li>
@@ -102,7 +102,7 @@ export function Risk({ account, risk }: { account: AccountView; risk: RiskView }
           {SYMBOLS.map((item) => {
             const allowed = risk.pairs.includes(item.symbol)
             return (
-              <div key={item.symbol} className={allowed ? 'rounded-xl border border-gold/35 p-4' : 'rounded-xl border border-white/7 p-4 opacity-50'}>
+              <div key={item.symbol} className={allowed ? 'rounded-xl border border-gold/35 p-4' : 'rounded-xl border border-separator p-4 opacity-50'}>
                 <div className="font-medium">{item.display}</div>
                 <div className="mt-1 text-[12px] text-mute">{allowed ? 'freigegeben' : 'gesperrt'}</div>
               </div>
@@ -127,8 +127,8 @@ export function Risk({ account, risk }: { account: AccountView; risk: RiskView }
         {risk.metrics ? (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {metrics.map(([label, value]) => (
-              <div key={label} className="rounded-xl border border-white/7 p-4">
-                <div className="text-[11px] tracking-[0.14em] text-mute uppercase">{label}</div>
+              <div key={label} className="rounded-xl border border-separator p-4">
+                <div className="text-[12px] font-medium text-mute">{label}</div>
                 <div className="num mt-1.5 text-[18px]">{value == null || value === '' ? '—' : String(value)}</div>
               </div>
             ))}
