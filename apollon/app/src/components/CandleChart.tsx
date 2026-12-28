@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ColorType, CrosshairMode, LineStyle, createChart, type UTCTimestamp } from 'lightweight-charts'
 import { priceDigits, toUnix } from '../lib/format'
+import { isDarkTheme } from '../lib/theme'
 import { symKey, type PositionView, type Row } from '../lib/model'
 
 type Bar = { time: UTCTimestamp; open: number; high: number; low: number; close: number }
@@ -59,19 +60,31 @@ export function CandleChart({
 }) {
   const host = useRef<HTMLDivElement>(null)
   const data = barsFor(candles, symbol)
-  const signature = `${symbol}:${data.length}:${data.at(-1)?.time ?? 0}:${data.at(-1)?.close ?? ''}:${positions.map((item) => `${item.id}:${item.sl}:${item.tp}`).join(',')}:${quote ?? ''}`
+  const [themeTick, setThemeTick] = useState(0)
+  const signature = `${symbol}:${data.length}:${data.at(-1)?.time ?? 0}:${data.at(-1)?.close ?? ''}:${positions.map((item) => `${item.id}:${item.sl}:${item.tp}`).join(',')}:${quote ?? ''}:${themeTick}`
+
+  useEffect(() => {
+    const bump = () => setThemeTick((value) => value + 1)
+    window.addEventListener('apollon-appearance', bump)
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    media.addEventListener('change', bump)
+    return () => {
+      window.removeEventListener('apollon-appearance', bump)
+      media.removeEventListener('change', bump)
+    }
+  }, [])
 
   useEffect(() => {
     const node = host.current
     if (!node || data.length < 2) return
     const digits = priceDigits(symbol)
-    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
+    const dark = isDarkTheme()
     const chart = createChart(node, {
       width: node.clientWidth || 640,
       height,
       layout: {
         background: { type: ColorType.Solid, color: 'transparent' },
-        textColor: dark ? '#98989D' : '#8E8E93',
+        textColor: dark ? '#AEAEB2' : '#636366',
         fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, sans-serif',
         fontSize: 11,
       },

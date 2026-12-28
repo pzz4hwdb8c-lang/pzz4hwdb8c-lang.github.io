@@ -131,7 +131,7 @@ export function App() {
           onRecap={() => setRecap(true)}
         >
           {error && (
-            <div className="mb-4 rounded-xl bg-loss/10 px-4 py-3 text-[13px] text-loss">
+            <div className="mb-4 rounded-[20px] bg-loss/10 px-4 py-3 text-[15px] text-loss">
               Daten unvollständig: {error}
             </div>
           )}

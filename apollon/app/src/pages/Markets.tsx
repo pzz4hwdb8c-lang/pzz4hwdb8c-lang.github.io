@@ -29,7 +29,7 @@ export function Markets({ now, data, positions }: { now: Date; data: DeskData; p
           const up = (change ?? 0) >= 0
           const active = item.symbol === symbol
           return (
-            <button key={item.symbol} type="button" onClick={() => setSymbol(item.symbol)} className={cx('panel card-hover min-w-[168px] p-4 text-left', active && 'border-gold/50')}>
+            <button key={item.symbol} type="button" onClick={() => setSymbol(item.symbol)} className={cx('panel card-hover min-w-[168px] p-4 text-left', active && 'ring-2 ring-[var(--accent)]')}>
               <div className="text-[13px] font-medium">{item.display}</div>
               <div className="num mt-2 text-[20px]">{price(num(row?.price ?? row?.bid ?? row?.last), priceDigits(item.symbol))}</div>
               <div className={cx('num mt-1 text-[12px]', change == null ? 'text-mute' : up ? 'pos' : 'neg')}>

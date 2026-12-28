@@ -1,4 +1,5 @@
 import { ChevronRight, Info, Landmark, LineChart, LogOut } from 'lucide-react'
+import { AppearanceSwitch } from '../components/AppearanceSwitch'
 import type { Profile } from '../lib/auth'
 import type { PageId } from '../lib/model'
 
@@ -21,6 +22,13 @@ export function More({
 }) {
   return (
     <div className="page-enter space-y-6">
+      <section>
+        <h2 className="px-4 pb-2 text-[13px] font-normal text-mute">Erscheinungsbild</h2>
+        <div className="panel p-4">
+          <AppearanceSwitch />
+        </div>
+      </section>
+
       <section>
         <h2 className="px-4 pb-2 text-[13px] font-normal text-mute">Abteilungen</h2>
         <div className="panel overflow-hidden">

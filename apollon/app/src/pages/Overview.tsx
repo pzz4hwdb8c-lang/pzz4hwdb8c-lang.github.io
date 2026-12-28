@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CountUp } from '../components/CountUp'
 import { EquityCurve } from '../components/EquityCurve'
+import { ProgressRing } from '../components/ProgressRing'
 import { Chip, Empty, ModeBadge, Panel } from '../components/ui'
 import { cx, eur, formatBerlin, pct, plain, price, priceDigits, relative, signedPct } from '../lib/format'
 import {
@@ -10,7 +11,6 @@ import {
   forexSession,
   journal,
   KIND_LABELS,
-  modeAccountLabel,
   primaryAccount,
   tradeKindLabel,
   type AccountView,
@@ -39,7 +39,7 @@ function Kpi({
   return (
     <div className="panel card-hover reveal p-4 sm:p-5" style={{ animationDelay: `${delay}ms` }}>
       <div className="text-[13px] font-medium text-mute">{label}</div>
-      <div className={cx('num mt-2 text-[26px] leading-none sm:text-[28px]', tone)}>
+      <div className={cx('num mt-2 text-[26px] font-semibold leading-none sm:text-[28px]', tone)}>
         <CountUp value={value} format={format} />
       </div>
       <div className="num mt-2.5 text-[12px] font-normal tracking-normal text-mute">{sub}</div>
@@ -87,60 +87,77 @@ export function Overview({
   const aristoteles = entriesFor(data.entries, 'aristoteles')[0]
   const news = buildNews(data.news, data.entries)[0]
   const tone = (value: number | null) => (value == null ? '' : value > 0 ? 'pos' : value < 0 ? 'neg' : '')
+  const progress = Number.isFinite(account.progress) ? account.progress : 0
 
   return (
-    <div className="page-enter space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <Chip tone={syncWarn ? 'warn' : account.checkedAt ? 'pos' : ''}>
-          <span className={cx('h-1.5 w-1.5 rounded-full', syncWarn ? 'bg-gold' : 'bg-profit')} />
-          {syncLabel}
-        </Chip>
-        <Chip>{account.checkedAt ? `Letzter Check ${formatBerlin(account.checkedAt, 'short')} · ${relative(account.checkedAt, now)}` : 'Letzter Check —'}</Chip>
-        <Chip tone={session.open ? 'gold' : ''}>{session.open ? `Forex geöffnet · ${session.label}` : 'Forex geschlossen'}</Chip>
-        <ModeBadge mode={risk.mode} account={primaryAccount(risk.accounts)} />
-        {!risk.liveUnlocked && <Chip>Engine gesperrt</Chip>}
-        {risk.killSwitch && <Chip tone="neg">Kill-Switch aktiv</Chip>}
+    <div className="page-enter space-y-5">
+      <section className="hero-card reveal">
+        <div className="flex flex-wrap items-center gap-2">
+          <ModeBadge mode={risk.mode} account={primaryAccount(risk.accounts)} />
+          <Chip tone={syncWarn ? 'warn' : account.checkedAt ? 'pos' : ''}>
+            <span className={cx('h-1.5 w-1.5 rounded-full', syncWarn ? 'bg-[var(--orange-fill)]' : 'bg-[var(--green-fill)]')} />
+            {syncLabel}
+          </Chip>
+          <Chip tone={session.open ? 'gold' : ''}>{session.open ? `Forex geöffnet · ${session.label}` : 'Forex geschlossen'}</Chip>
+          {!risk.liveUnlocked && <Chip>Engine gesperrt</Chip>}
+          {risk.killSwitch && <Chip tone="neg">Kill-Switch aktiv</Chip>}
+        </div>
+        <div className="grid items-center gap-6 lg:grid-cols-[1fr_auto]">
+          <div>
+            <div className="text-[13px] font-medium text-mute">Live-Konto #{primaryAccount(risk.accounts)}</div>
+            <div className="num mt-2 text-[44px] font-bold leading-none tracking-tight sm:text-[52px]">
+              <CountUp value={account.equity} format={(value) => eur(value)} />
+            </div>
+            <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <span className={cx('num text-[20px] font-semibold', tone(account.totalPnl))}>
+                {eur(account.totalPnl, 2, true)}
+              </span>
+              <span className={cx('num text-[15px]', tone(account.returnPct))}>{signedPct(account.returnPct)}</span>
+              <span className="text-[15px] text-mute">seit {eur(account.baseEquity)}</span>
+            </div>
+            <p className="mt-3 max-w-xl text-[15px] text-mute">
+              {account.remaining == null ? 'Kein Equity-Wert.' : account.remaining === 0 ? 'Ziel erreicht.' : `Noch ${eur(account.remaining)} bis ${eur(account.targetEquity)}.`}
+              {' '}Startkapital {eur(account.baseEquity)}, Ziel {eur(account.targetEquity)}.
+            </p>
+          </div>
+          <div className="flex items-center gap-5">
+            <ProgressRing value={progress} label={`Fortschritt ${pct(progress, 0)} zum Ziel`} />
+            <div>
+              <div className="text-[13px] font-medium text-mute">Zielpfad</div>
+              <div className="num mt-1 text-[22px] font-semibold">{eur(account.baseEquity)} → {eur(account.targetEquity)}</div>
+              <div className="mt-2 text-[13px] text-mute">{pct(progress, 2)} erreicht</div>
+            </div>
+          </div>
+        </div>
+        <EquityCurve series={account.series} compact />
+      </section>
+
+      <div className="stagger grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Kpi label="Kontostand" value={account.balance} format={(value) => eur(value)} sub="Balance" delay={40} />
+        <Kpi label="Freie Margin" value={account.freeMargin} format={(value) => eur(value)} sub="Verfügbar" delay={80} />
+        <Kpi label="Tages-P&L" value={account.dayPnl} format={(value) => eur(value, 2, true)} sub={account.dayBaseLabel || 'kein Vergleichswert'} tone={tone(account.dayPnl)} delay={120} />
+        <div className="panel card-hover reveal p-4 sm:p-5" style={{ animationDelay: '160ms' }}>
+          <div className="text-[13px] font-medium text-mute">Letzter Check</div>
+          <div className="num mt-2 text-[26px] font-semibold leading-none sm:text-[28px]">{account.checkedAt ? relative(account.checkedAt, now) : '—'}</div>
+          <div className="num mt-2.5 text-[12px] font-normal tracking-normal text-mute">{account.checkedAt ? formatBerlin(account.checkedAt, 'short') : 'Noch kein Sync'}</div>
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
-        <Kpi label="Equity" value={account.equity} format={(value) => eur(value)} sub={modeAccountLabel(risk.mode, risk.accounts)} tone="text-gold-2" delay={40} />
-        <Kpi label="Kontostand" value={account.balance} format={(value) => eur(value)} sub="Balance" delay={80} />
-        <Kpi label="Freie Margin" value={account.freeMargin} format={(value) => eur(value)} sub="Verfügbar" delay={120} />
-        <Kpi label="Tages-P&L" value={account.dayPnl} format={(value) => eur(value, 2, true)} sub={account.dayBaseLabel || 'kein Vergleichswert'} tone={tone(account.dayPnl)} delay={160} />
-        <Kpi label="Gesamt-P&L" value={account.totalPnl} format={(value) => eur(value, 2, true)} sub={`seit ${eur(account.baseEquity)} · ${signedPct(account.returnPct)} · Ziel ${eur(account.targetEquity)}`} tone={tone(account.totalPnl)} delay={200} />
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-12">
-        <Panel className="xl:col-span-8" eyebrow="Verlauf" title="Equity-Kurve" delay={80}>
-          <EquityCurve series={account.series} />
-        </Panel>
-        <Panel className="xl:col-span-4" eyebrow="Ziel" title={`${eur(account.baseEquity)} → ${eur(account.targetEquity)}`} delay={120}>
-          <div className="num text-[28px] text-gold-2">{pct(account.progress, 2)}</div>
-          <div className="bar gold mt-4">
-            <i style={{ width: `${(Number.isFinite(account.progress) ? account.progress * 100 : 0).toFixed(2)}%` }} />
-          </div>
-          <div className="mt-3 flex items-baseline justify-between gap-3 text-[13px]">
-            <span className="text-mute">Rendite auf Startkapital</span>
-            <span className={cx('num', tone(account.returnPct))}>{signedPct(account.returnPct)}</span>
-          </div>
-          <p className="mt-3 text-[13px] text-mute">
-            {account.remaining == null ? 'Kein Equity-Wert.' : account.remaining === 0 ? 'Ziel erreicht.' : `Noch ${eur(account.remaining)} bis ${eur(account.targetEquity)}.`}
-          </p>
-          <div className="mt-5 space-y-3 text-[13px]">
-            {session.sessions.map((item) => (
-              <div key={item.name}>
-                <div className="mb-1.5 flex justify-between">
-                  <span className={item.active ? 'text-ink' : 'text-mute'}>{item.name}</span>
-                  <span className="num text-mute">{item.startLabel}–{item.endLabel}</span>
-                </div>
-                <div className={cx('bar', item.active && 'warn')}>
-                  <i style={{ width: `${(item.progress * 100).toFixed(1)}%` }} />
-                </div>
+      <Panel eyebrow="Sessions" title={session.open ? 'Forex geöffnet' : 'Forex geschlossen'} delay={80}>
+        <div className="grid gap-4 md:grid-cols-3">
+          {session.sessions.map((item) => (
+            <div key={item.name}>
+              <div className="mb-1.5 flex justify-between text-[13px]">
+                <span className={item.active ? 'text-ink' : 'text-mute'}>{item.name}</span>
+                <span className="num text-mute">{item.startLabel}–{item.endLabel}</span>
               </div>
-            ))}
-          </div>
-        </Panel>
-      </div>
+              <div className={cx('bar', item.active && 'warn')}>
+                <i style={{ width: `${(item.progress * 100).toFixed(1)}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Panel>
 
       <Panel eyebrow="Buch" title="Offene Positionen" right={<span className="text-[12px] text-mute">{positions.length} offen</span>} bodyClass={positions.length ? 'overflow-x-auto px-2 pb-3' : 'px-5 pb-5'}>
         {positions.length === 0 ? (
@@ -182,7 +199,7 @@ export function Overview({
         bodyClass="px-5 pb-5"
       >
         <div className="mb-4 flex flex-wrap gap-2">
-          <select className="field !h-10 !w-auto" value={status} onChange={(event) => setStatus(event.target.value as 'all' | TradeKind)} aria-label="Status">
+          <select className="field !h-11 !w-auto" value={status} onChange={(event) => setStatus(event.target.value as 'all' | TradeKind)} aria-label="Status">
             <option value="all">Alle Status</option>
             <option value="open">Offen</option>
             <option value="closed">Geschlossen</option>
@@ -191,11 +208,11 @@ export function Overview({
             <option value="cancelled">Storniert</option>
             <option value="other">Sonstiges</option>
           </select>
-          <select className="field !h-10 !w-auto" value={pair} onChange={(event) => setPair(event.target.value)} aria-label="Paar">
+          <select className="field !h-11 !w-auto" value={pair} onChange={(event) => setPair(event.target.value)} aria-label="Paar">
             <option value="all">Alle Paare</option>
             {pairs.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
-          <input className="field !h-10 max-w-xs" placeholder="Paar, Setup, Lernpunkt …" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Suche" />
+          <input className="field !h-11 max-w-xs" placeholder="Paar, Setup, Lernpunkt …" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Suche" />
         </div>
         {filtered.length === 0 ? (
           <Empty title="Keine Trades für diesen Filter" />
@@ -236,7 +253,7 @@ export function Overview({
         )}
       </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="stagger grid gap-4 lg:grid-cols-3">
         <DeptCard title="Platon" meta={platon ? `${KIND_LABELS[String(platon.kind)] || platon.kind} · ${relative(platon.occurred_at || platon.created_at, now)}` : 'Keine Meldung'} body={String(platon?.title || platon?.body || 'Entscheidungen, Freigaben und Lehren erscheinen hier.')} action="Zur Abteilung" onClick={() => onNavigate('platon')} />
         <DeptCard title="Aristoteles" meta={aristoteles ? `${KIND_LABELS[String(aristoteles.kind)] || aristoteles.kind} · ${relative(aristoteles.occurred_at || aristoteles.created_at, now)}` : 'Keine Meldung'} body={String(aristoteles?.title || aristoteles?.body || 'Setups, Scans und Vorschläge erscheinen hier.')} action="Zur Abteilung" onClick={() => onNavigate('aristoteles')} />
         <DeptCard title="Aktuelle X-News" meta={news ? `${news.sourceLabel} · ${relative(news.at, now)}` : 'Keine Meldung'} body={news?.title || 'Nachrichten von X und den Abteilungen erscheinen im News Hub.'} action="Zum News Hub" onClick={() => onNavigate('news')} />
@@ -252,8 +269,8 @@ export function Overview({
               return (
                 <li key={String(row.id ?? index)} className="flex flex-wrap items-baseline justify-between gap-3 py-2.5">
                   <div>
-                    <div className="text-[13.5px]">{line.title}</div>
-                    {line.detail && <div className="text-[12px] text-mute">{line.detail}</div>}
+                    <div className="text-[15px]">{line.title}</div>
+                    {line.detail && <div className="text-[13px] text-mute">{line.detail}</div>}
                   </div>
                   <span className="num text-[12px] text-mute">{formatBerlin(row.occurred_at || row.created_at, 'short')}</span>
                 </li>
@@ -270,9 +287,9 @@ function DeptCard({ title, meta, body, action, onClick }: { title: string; meta:
   return (
     <button type="button" onClick={onClick} className="panel card-hover reveal p-5 text-left">
       <div className="text-[13px] font-medium text-gold">{title}</div>
-      <div className="num mt-1 text-[11px] text-mute">{meta}</div>
-      <p className="mt-2 line-clamp-3 min-h-[3.6em] text-[13.5px] leading-relaxed text-ink/85">{body}</p>
-      <div className="mt-4 text-[12.5px] text-gold-2">{action}</div>
+      <div className="num mt-1 text-[12px] text-mute">{meta}</div>
+      <p className="mt-2 line-clamp-3 min-h-[3.6em] text-[15px] leading-relaxed text-ink/85">{body}</p>
+      <div className="mt-4 text-[15px] font-medium text-gold-2">{action}</div>
     </button>
   )
 }
