@@ -65,21 +65,22 @@ export function CandleChart({
     const node = host.current
     if (!node || data.length < 2) return
     const digits = priceDigits(symbol)
+    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
     const chart = createChart(node, {
       width: node.clientWidth || 640,
       height,
       layout: {
         background: { type: ColorType.Solid, color: 'transparent' },
-        textColor: '#8E8E93',
+        textColor: dark ? '#98989D' : '#8E8E93',
         fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, sans-serif',
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: 'rgba(60,60,67,0.08)' },
-        horzLines: { color: 'rgba(60,60,67,0.08)' },
+        vertLines: { color: dark ? 'rgba(84,84,88,0.45)' : 'rgba(60,60,67,0.08)' },
+        horzLines: { color: dark ? 'rgba(84,84,88,0.45)' : 'rgba(60,60,67,0.08)' },
       },
-      rightPriceScale: { borderColor: 'rgba(60,60,67,0.16)' },
-      timeScale: { borderColor: 'rgba(60,60,67,0.16)', timeVisible: true, secondsVisible: false },
+      rightPriceScale: { borderColor: dark ? 'rgba(84,84,88,0.65)' : 'rgba(60,60,67,0.16)' },
+      timeScale: { borderColor: dark ? 'rgba(84,84,88,0.65)' : 'rgba(60,60,67,0.16)', timeVisible: true, secondsVisible: false },
       crosshair: {
         mode: CrosshairMode.Normal,
         vertLine: { color: 'rgba(0,122,255,0.35)', labelBackgroundColor: '#1C1C1E' },
@@ -116,7 +117,7 @@ export function CandleChart({
       if (position.sl != null) series.createPriceLine({ price: position.sl, color: '#FF3B30', lineWidth: 1, lineStyle: LineStyle.Dashed, title: 'SL', axisLabelVisible: true })
       if (position.tp != null) series.createPriceLine({ price: position.tp, color: '#34C759', lineWidth: 1, lineStyle: LineStyle.Dashed, title: 'TP', axisLabelVisible: true })
     }
-    if (quote != null) series.createPriceLine({ price: quote, color: '#1C1C1E', lineWidth: 1, lineStyle: LineStyle.Dotted, title: 'Quote', axisLabelVisible: true })
+    if (quote != null) series.createPriceLine({ price: quote, color: dark ? '#F5F5F7' : '#1C1C1E', lineWidth: 1, lineStyle: LineStyle.Dotted, title: 'Quote', axisLabelVisible: true })
     chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, data.length - 160), to: data.length + 3 })
     const observer = new ResizeObserver(() => chart.applyOptions({ width: node.clientWidth }))
     observer.observe(node)

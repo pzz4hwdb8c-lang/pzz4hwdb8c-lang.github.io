@@ -45,6 +45,7 @@ export function Recap({
   return (
     <div className="modal-bg fixed inset-0 z-50 grid place-items-end bg-black/30 px-0 py-0 backdrop-blur-sm sm:place-items-center sm:px-4 sm:py-8">
       <div className="modal-card panel max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-t-[16px] p-6 sm:rounded-[16px] sm:p-8" role="dialog" aria-modal="true" aria-labelledby="recap-title">
+        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-mute/40 sm:hidden" aria-hidden="true" />
         <div className="mb-6 flex flex-wrap items-center gap-3">
           <Emblem size={36} />
           <div className="min-w-0 flex-1">

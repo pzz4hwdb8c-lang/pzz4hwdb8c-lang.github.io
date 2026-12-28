@@ -29,24 +29,24 @@ export function Login() {
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
-      <div className="flex flex-1 items-center justify-center px-5 py-16">
+      <div className="flex flex-1 items-center justify-center px-5 py-10">
         <div className="w-full max-w-[400px]">
           <div className="mb-8 flex flex-col items-center text-center">
             <Emblem size={76} />
             <h1 className="large-title mt-5 text-[34px] leading-none text-ink">Apollon</h1>
-            <p className="mt-2 text-[15px] text-mute">Privates Trading Desk</p>
+            <p className="mt-2 text-[17px] text-mute">Privates Trading Desk</p>
             <div className="mt-4">
               <ModeBadge mode="LIVE" account={DEFAULT_ACCOUNT} />
             </div>
           </div>
           <form onSubmit={submit} className="panel p-5 sm:p-6">
             <h2 className="text-[22px] font-semibold tracking-tight">Anmelden</h2>
-            <p className="mt-1 mb-5 text-[14px] text-mute">Zugang für Inhaber und berechtigte Mitglieder.</p>
-            <label className="text-[13px] font-medium text-mute" htmlFor="username">
+            <p className="mt-1 mb-5 text-[15px] text-mute">Zugang für Inhaber und berechtigte Mitglieder.</p>
+            <label className="text-[13px] text-mute" htmlFor="username">
               Benutzername
             </label>
             <input id="username" className="field mt-1.5 mb-4" autoComplete="username" placeholder="raheem" value={username} onChange={(event) => setUsername(event.target.value)} />
-            <label className="text-[13px] font-medium text-mute" htmlFor="password">
+            <label className="text-[13px] text-mute" htmlFor="password">
               Passwort
             </label>
             <input id="password" type="password" className="field mt-1.5 mb-4" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
@@ -57,7 +57,7 @@ export function Login() {
           </form>
         </div>
       </div>
-      <footer className="px-6 pb-8 text-center text-[12px] leading-relaxed text-mute">
+      <footer className="px-6 pb-6 text-center text-[13px] leading-relaxed text-mute">
         Privater Zugang. Konten, Positionen und Nachrichten bleiben hinter der Anmeldung.
         <span className="mt-1 block">Mehrbenutzer-Registrierung und die Anbindung weiterer Broker-Konten sind vorgesehen.</span>
       </footer>

@@ -10,6 +10,7 @@ import { Department } from './pages/Department'
 import { Info } from './pages/Info'
 import { Login } from './pages/Login'
 import { Markets } from './pages/Markets'
+import { More } from './pages/More'
 import { News } from './pages/News'
 import { Overview } from './pages/Overview'
 import { Recap } from './pages/Recap'
@@ -74,6 +75,7 @@ export function App() {
       platon: 'Platon',
       aristoteles: 'Aristoteles',
       info: 'Info',
+      more: 'Mehr',
     }
     document.title = session ? `Apollon · ${titles[page]}` : 'Apollon · Trading Desk'
   }, [page, session])
@@ -140,6 +142,7 @@ export function App() {
           {page === 'platon' && <Department dept="platon" data={data} now={now} profile={profile} onRefresh={() => void refresh()} />}
           {page === 'aristoteles' && <Department dept="aristoteles" data={data} now={now} profile={profile} onRefresh={() => void refresh()} />}
           {page === 'info' && <Info account={account} risk={risk} />}
+          {page === 'more' && <More profile={profile} onNavigate={navigate} onRecap={() => setRecap(true)} onLogout={() => void supabase.auth.signOut()} />}
         </Shell>
       )}
       {!revealed && (

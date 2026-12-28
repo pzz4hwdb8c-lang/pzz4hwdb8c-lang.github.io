@@ -91,7 +91,7 @@ export function EquityCurve({ series }: { series: AccountView['series'] }) {
         ))}
         <path d={geometry.area} fill={`url(#${rawId}-fill)`} />
         <path ref={pathRef} d={geometry.line} fill="none" stroke="#007AFF" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx={active.x} cy={active.y} r="4" fill="#FFFFFF" stroke="#007AFF" strokeWidth="2" />
+        <circle cx={active.x} cy={active.y} r="4" fill="var(--surface)" stroke="#007AFF" strokeWidth="2" />
       </svg>
     </div>
   )
