@@ -95,6 +95,38 @@ export function Markets({ now, data, positions }: { now: Date; data: DeskData; p
         })}
       </div>
 
+      <Panel eyebrow="Scan" title="Signale je Paar" bodyClass="overflow-x-auto px-2 pb-3">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Paar</th>
+              <th>M15</th>
+              <th>H1</th>
+              <th>H4</th>
+              <th className="r">RSI 14</th>
+              <th className="r">Stand</th>
+            </tr>
+          </thead>
+          <tbody>
+            {SYMBOLS.map((item) => {
+              const h1 = indicatorRows(data.indicators, item.symbol, 'H1')
+              return (
+                <tr key={item.symbol}>
+                  <td className="font-medium">{item.display}</td>
+                  {['M15', 'H1', 'H4'].map((tf) => {
+                    const row = indicatorRows(data.indicators, item.symbol, tf)
+                    const signal = String(row?.signal || '')
+                    return <td key={tf}>{signal ? <Chip tone={toneForText(signal)}>{signal}</Chip> : <span className="text-mute">—</span>}</td>
+                  })}
+                  <td className="r num">{plain(num(h1?.rsi14), 1)}</td>
+                  <td className="r num">{h1?.candle_time ? formatBerlin(h1.candle_time, 'time') : '—'}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </Panel>
+
       <Panel eyebrow="Sessions · Europe/Berlin" title={session.open ? 'Forex geöffnet' : 'Forex geschlossen'}>
         <div className="grid gap-5 md:grid-cols-3">
           {session.sessions.map((item) => (

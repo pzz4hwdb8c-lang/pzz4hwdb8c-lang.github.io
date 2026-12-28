@@ -107,7 +107,7 @@ export function eur(value: number | null | undefined, digits = 2, signed = false
     maximumFractionDigits: digits,
   })
   const sign = value < 0 ? '−' : signed && value > 0 ? '+' : ''
-  return `${sign}${body} €`
+  return `${sign}${body}\u00a0€`
 }
 
 export function pct(fraction: number | null | undefined, digits = 1): string {

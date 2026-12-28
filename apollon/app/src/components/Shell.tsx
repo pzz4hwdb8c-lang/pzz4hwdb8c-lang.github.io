@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { CandlestickChart, Info, Landmark, LayoutDashboard, LineChart, LogOut, MoreHorizontal, Newspaper, PanelLeft, Shield } from 'lucide-react'
+import { CandlestickChart, Info, LayoutDashboard, LogOut, MoreHorizontal, Newspaper, PanelLeft, Shield } from 'lucide-react'
 import { AppearanceSwitch } from './AppearanceSwitch'
 import { Emblem } from './Emblem'
 import { ModeBadge } from './ui'
@@ -14,8 +14,6 @@ const NAV: Array<{ id: PageId; label: string; icon: typeof LayoutDashboard; sect
   { id: 'markets', label: 'Märkte', icon: CandlestickChart },
   { id: 'news', label: 'News', icon: Newspaper },
   { id: 'risk', label: 'Risiko', icon: Shield },
-  { id: 'platon', label: 'Platon', icon: Landmark, section: 'Abteilungen' },
-  { id: 'aristoteles', label: 'Aristoteles', icon: LineChart },
   { id: 'info', label: 'Info', icon: Info, section: 'System' },
 ]
 
@@ -32,13 +30,11 @@ const TITLES: Record<PageId, string> = {
   markets: 'Märkte',
   news: 'News',
   risk: 'Risiko',
-  platon: 'Platon',
-  aristoteles: 'Aristoteles',
   info: 'Info',
   more: 'Mehr',
 }
 
-const MORE_PAGES: PageId[] = ['more', 'platon', 'aristoteles', 'info']
+const MORE_PAGES: PageId[] = ['more', 'info']
 
 export function Shell({
   page,
@@ -105,7 +101,6 @@ export function Shell({
               <button type="button" className={cx('nav-btn', page === item.id && 'on')} aria-current={page === item.id ? 'page' : undefined} onClick={() => onNavigate(item.id)}>
                 <item.icon size={18} strokeWidth={1.8} />
                 <span>{item.label}</span>
-                {profile.department === item.id && <span className="ml-auto text-[13px] text-mute">Sie</span>}
               </button>
             </div>
           ))}
@@ -127,7 +122,10 @@ export function Shell({
             <h1 className={cx('hidden min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight lg:block', !collapsed && 'lg:invisible')}>
               {TITLES[page]}
             </h1>
-            <div className="min-w-0 flex-1 lg:hidden" />
+            <div className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
+              <Emblem size={28} />
+              <span className="hidden truncate text-[17px] font-semibold tracking-tight min-[420px]:inline">Apollon</span>
+            </div>
             <div className="ml-auto flex items-center gap-1">
               <ModeBadge mode={mode} account={account} className="hidden sm:inline-flex" />
               <span className="chip hidden md:inline-flex" title={live ? 'Realtime verbunden' : 'Realtime getrennt'}>
