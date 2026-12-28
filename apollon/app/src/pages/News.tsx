@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Segmented } from '../components/Segmented'
 import { Chip, Empty } from '../components/ui'
 import { formatBerlin } from '../lib/format'
 import { SYMBOLS, buildNews, sentimentTone, symbolLabel, symKey, type DeskData } from '../lib/model'
@@ -53,12 +54,13 @@ export function News({ data }: { data: DeskData }) {
       </section>
 
       <div className="panel p-4">
-        <div className="flex flex-wrap gap-2">
-          {SOURCES.map((item) => (
-            <button key={item.id} type="button" className={source === item.id ? 'chip on' : 'chip'} onClick={() => setSource(item.id)}>
-              {item.label}
-            </button>
-          ))}
+        <div className="no-scrollbar overflow-x-auto pb-1">
+          <Segmented
+            ariaLabel="Quelle"
+            value={source}
+            onChange={setSource}
+            options={SOURCES.map((item) => ({ id: item.id, label: item.label }))}
+          />
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <select className="field !h-10 !w-auto" value={symbol} aria-label="Paar" onChange={(event) => setSymbol(event.target.value)}>

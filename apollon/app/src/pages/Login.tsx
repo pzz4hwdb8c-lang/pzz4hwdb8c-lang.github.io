@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { AppearanceSwitch } from '../components/AppearanceSwitch'
 import { Emblem } from '../components/Emblem'
 import { ModeBadge } from '../components/ui'
 import { emailForUsername } from '../lib/auth'
@@ -28,9 +29,12 @@ export function Login() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
+    <div className="flex min-h-screen flex-col">
+      <div className="flex justify-end px-4 pt-4 sm:px-6">
+        <AppearanceSwitch />
+      </div>
       <div className="flex flex-1 items-center justify-center px-5 py-10">
-        <div className="w-full max-w-[400px]">
+        <div className="page-enter w-full max-w-[420px]">
           <div className="mb-8 flex flex-col items-center text-center">
             <Emblem size={76} />
             <h1 className="large-title mt-5 text-[34px] leading-none text-ink">Apollon</h1>
@@ -50,7 +54,7 @@ export function Login() {
               Passwort
             </label>
             <input id="password" type="password" className="field mt-1.5 mb-4" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
-            {error && <div className="mb-4 text-[13px] text-loss">{error}</div>}
+            {error && <div className="mb-4 text-[15px] text-loss">{error}</div>}
             <button className="btn-primary" type="submit" disabled={busy}>
               {busy ? 'Prüfe …' : 'Anmelden'}
             </button>

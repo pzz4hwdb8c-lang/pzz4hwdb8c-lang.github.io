@@ -6,7 +6,7 @@ import { buildNews, entriesFor, primaryAccount, type AccountView, type PositionV
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-canvas px-4 py-3">
+    <div className="rounded-[18px] bg-[var(--fill)] px-4 py-3">
       <div className="text-[12px] font-medium text-mute">{label}</div>
       <div className="num mt-1 text-[18px] font-semibold text-ink">{value}</div>
     </div>
@@ -15,7 +15,7 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 function Highlight({ title, meta, body, empty }: { title: string; meta: string; body: string; empty: string }) {
   return (
-    <div className="rounded-xl bg-canvas px-4 py-3">
+    <div className="rounded-[18px] bg-[var(--fill)] px-4 py-3">
       <div className="text-[13px] font-semibold text-gold">{title}</div>
       <div className="num mt-1 text-[12px] text-mute">{meta}</div>
       <p className="mt-1.5 line-clamp-3 text-[13px] leading-relaxed text-ink/85">{body || empty}</p>
@@ -43,8 +43,8 @@ export function Recap({
   const news = buildNews(data.news, data.entries)[0]
   const floating = positions.reduce((sum, position) => sum + (position.pnl ?? 0), 0)
   return (
-    <div className="modal-bg fixed inset-0 z-50 grid place-items-end bg-black/30 px-0 py-0 backdrop-blur-sm sm:place-items-center sm:px-4 sm:py-8">
-      <div className="modal-card panel max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-t-[16px] p-6 sm:rounded-[16px] sm:p-8" role="dialog" aria-modal="true" aria-labelledby="recap-title">
+    <div className="modal-bg fixed inset-0 z-50 grid place-items-end bg-black/35 px-0 py-0 backdrop-blur-md sm:place-items-center sm:px-4 sm:py-8">
+      <div className="modal-card liquid-glass max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-t-[28px] p-6 sm:rounded-[28px] sm:p-8" role="dialog" aria-modal="true" aria-labelledby="recap-title">
         <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-mute/40 sm:hidden" aria-hidden="true" />
         <div className="mb-6 flex flex-wrap items-center gap-3">
           <Emblem size={36} />
@@ -57,7 +57,7 @@ export function Recap({
           <ModeBadge mode={risk.mode} account={primaryAccount(risk.accounts)} />
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          <div className="rounded-xl bg-canvas px-4 py-3">
+          <div className="rounded-[18px] bg-[var(--fill)] px-4 py-3">
             <div className="text-[12px] font-medium text-mute">Equity</div>
             <div className="num mt-1 text-[18px] font-semibold"><CountUp value={account.equity} format={(value) => eur(value)} /></div>
           </div>

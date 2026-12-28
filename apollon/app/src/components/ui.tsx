@@ -24,7 +24,7 @@ export function Panel({
         <div className="flex items-start justify-between gap-4 px-5 pt-5 pb-4">
           <div className="min-w-0">
             {eyebrow && <div className="text-[13px] font-medium text-mute">{eyebrow}</div>}
-            {title && <h2 className="mt-0.5 text-[17px] font-semibold tracking-tight text-ink">{title}</h2>}
+            {title && <h2 className="mt-0.5 text-[20px] font-semibold tracking-tight text-ink">{title}</h2>}
           </div>
           {right && <div className="flex flex-wrap items-center justify-end gap-2">{right}</div>}
         </div>
@@ -72,9 +72,9 @@ export function ModeBadge({
 export function Empty({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="px-2 py-10 text-center">
-      <div className="mx-auto mb-3 h-8 w-8 rounded-full bg-canvas" />
-      <div className="text-[15px] font-medium text-ink">{title}</div>
-      {hint && <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-relaxed text-mute">{hint}</p>}
+      <div className="mx-auto mb-3 h-10 w-10 rounded-full bg-[var(--fill)]" />
+      <div className="text-[17px] font-semibold text-ink">{title}</div>
+      {hint && <p className="mx-auto mt-1 max-w-md text-[15px] leading-relaxed text-mute">{hint}</p>}
     </div>
   )
 }

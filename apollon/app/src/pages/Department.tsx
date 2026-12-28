@@ -62,8 +62,8 @@ export function Department({
         <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div>
             <div className="text-[13px] font-medium text-gold">{copy.role}</div>
-            <h2 className="large-title mt-1 text-[28px] leading-none">{dept === 'platon' ? 'Platon' : 'Aristoteles'}</h2>
-            <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-mute">{copy.text}</p>
+            <h2 className="large-title mt-1 text-[32px] leading-none">{dept === 'platon' ? 'Platon' : 'Aristoteles'}</h2>
+            <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-mute">{copy.text}</p>
           </div>
           <div className="grid grid-cols-2 gap-6 text-right">
             <div>

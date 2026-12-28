@@ -7,8 +7,8 @@ export function Info({ account, risk }: { account: AccountView; risk: RiskView }
     <div className="page-enter space-y-6">
       <section className="max-w-3xl">
         <div className="text-[13px] font-medium text-gold">Dokumentation</div>
-        <h2 className="large-title mt-1 text-[28px] leading-none">Das Desk</h2>
-        <p className="mt-3 text-[15px] leading-relaxed text-mute">
+        <h2 className="large-title mt-1 text-[32px] leading-none">Das Desk</h2>
+        <p className="mt-3 text-[17px] leading-relaxed text-mute">
           Apollon ist das private Handelsdesk: eine ruhige Oberfläche für Konto, Märkte, Nachrichten, Risiko und die Arbeit von Platon und Aristoteles. Alle Zahlen stammen aus dem angebundenen Datenbestand. Nichts auf diesem Schirm ist geschätzt.
         </p>
       </section>
