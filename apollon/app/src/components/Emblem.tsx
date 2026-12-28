@@ -9,12 +9,10 @@ export function Emblem({ size = 56, className = '' }: { size?: number; className
       className={cx('shrink-0', className)}
       aria-hidden="true"
     >
-      <circle cx="32" cy="32" r="23.25" fill="none" stroke="#D6B26E" strokeWidth="1" />
-      <circle cx="32" cy="32" r="18.5" fill="none" stroke="rgba(232,203,144,0.35)" strokeWidth="0.6" />
-      <path d="M14.5 38.5c3.6-11.5 9.2-17.2 17.5-17.2s13.9 5.7 17.5 17.2" fill="none" stroke="#E8CB90" strokeWidth="1.15" />
-      <path d="M18 41.2c2.6-7.4 7-11.2 14-11.2s11.4 3.8 14 11.2" fill="none" stroke="rgba(214,178,110,0.45)" strokeWidth="0.7" />
-      <circle cx="32" cy="27.2" r="3.1" fill="none" stroke="#D6B26E" strokeWidth="1" />
-      <path d="M32 12.5v3.2M32 38.8v2.2M18.2 16.8l2.2 2.2M45.8 16.8l-2.2 2.2M12.8 27.2h3.1M48.1 27.2h3.1" fill="none" stroke="#D6B26E" strokeWidth="1" strokeLinecap="round" />
+      <rect x="1" y="1" width="62" height="62" rx="15" fill="#007AFF" />
+      <circle cx="32" cy="30" r="8.5" fill="none" stroke="#FFFFFF" strokeWidth="2" />
+      <path d="M18 42c3.4-8.2 8-12.4 14-12.4S42.6 33.8 46 42" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+      <path d="M32 14.5v4.2M32 40.5v3.2M20.2 18.4l3 3M43.8 18.4l-3 3M14.8 30h4.2M45 30h4.2" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
     </svg>
   )
 }

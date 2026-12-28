@@ -6,8 +6,8 @@ export function Info({ account, risk }: { account: AccountView; risk: RiskView }
   return (
     <div className="page-enter space-y-6">
       <section className="max-w-3xl">
-        <div className="text-[11px] tracking-[0.16em] text-gold-2 uppercase">Dokumentation</div>
-        <h2 className="font-display mt-2 text-[42px] leading-none tracking-normal">Das Desk</h2>
+        <div className="text-[13px] font-medium text-gold">Dokumentation</div>
+        <h2 className="large-title mt-1 text-[28px] leading-none">Das Desk</h2>
         <p className="mt-3 text-[15px] leading-relaxed text-mute">
           Apollon ist das private Handelsdesk: eine ruhige Oberfläche für Konto, Märkte, Nachrichten, Risiko und die Arbeit von Platon und Aristoteles. Alle Zahlen stammen aus dem angebundenen Datenbestand. Nichts auf diesem Schirm ist geschätzt.
         </p>
@@ -46,7 +46,7 @@ export function Info({ account, risk }: { account: AccountView; risk: RiskView }
           title={risk.mode.toUpperCase() === 'DEMO' ? 'Demo-Konto' : 'Live-Konto'}
           right={<ModeBadge mode={risk.mode} account={primaryAccount(risk.accounts)} />}
         >
-          <dl className="divide-y divide-white/7 text-[13.5px]">
+          <dl className="divide-y divide-separator text-[13.5px]">
             {[
               ['Konto', `#${risk.accounts.join(', #')}`],
               ['Modus', risk.mode],
@@ -74,7 +74,7 @@ export function Info({ account, risk }: { account: AccountView; risk: RiskView }
           </p>
         </Panel>
         <Panel eyebrow="Regeln" title="Grenzen">
-          <dl className="divide-y divide-white/7 text-[13.5px]">
+          <dl className="divide-y divide-separator text-[13.5px]">
             {[
               ['Konto', `#${primaryAccount(risk.accounts)}`],
               ['Startkapital', eur(risk.baseEquity)],

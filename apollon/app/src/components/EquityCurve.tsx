@@ -57,7 +57,7 @@ export function EquityCurve({ series }: { series: AccountView['series'] }) {
     <div className="relative">
       <div className="mb-3 flex items-end justify-between gap-4 px-1">
         <div>
-          <div className="text-[11px] uppercase tracking-[0.16em] text-mute">Equity</div>
+          <div className="text-[13px] font-medium text-mute">Equity</div>
           <div className="num mt-1 text-[22px] text-ink">{eur(active.point.v)}</div>
         </div>
         <div className="text-right text-[12px] text-mute">
@@ -82,16 +82,16 @@ export function EquityCurve({ series }: { series: AccountView['series'] }) {
       >
         <defs>
           <linearGradient id={`${rawId}-fill`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#D6B26E" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#D6B26E" stopOpacity="0" />
+            <stop offset="0%" stopColor="#007AFF" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#007AFF" stopOpacity="0" />
           </linearGradient>
         </defs>
         {[0.25, 0.5, 0.75].map((step) => (
-          <line key={step} x1={PAD} x2={W - PAD} y1={PAD + step * (H - PAD * 2)} y2={PAD + step * (H - PAD * 2)} stroke="rgba(255,255,255,0.05)" />
+          <line key={step} x1={PAD} x2={W - PAD} y1={PAD + step * (H - PAD * 2)} y2={PAD + step * (H - PAD * 2)} stroke="rgba(60,60,67,0.1)" />
         ))}
         <path d={geometry.area} fill={`url(#${rawId}-fill)`} />
-        <path ref={pathRef} d={geometry.line} fill="none" stroke="#E8CB90" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx={active.x} cy={active.y} r="3.4" fill="#08090C" stroke="#E8CB90" strokeWidth="1.4" />
+        <path ref={pathRef} d={geometry.line} fill="none" stroke="#007AFF" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={active.x} cy={active.y} r="4" fill="var(--surface)" stroke="#007AFF" strokeWidth="2" />
       </svg>
     </div>
   )

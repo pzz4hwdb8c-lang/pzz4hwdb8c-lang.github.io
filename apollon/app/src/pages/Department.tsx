@@ -61,17 +61,17 @@ export function Department({
       <section className="panel reveal p-6 md:p-7">
         <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div>
-            <div className="text-[11px] tracking-[0.16em] text-gold-2 uppercase">{copy.role}</div>
-            <h2 className="font-display mt-2 text-[46px] leading-none tracking-normal">{dept === 'platon' ? 'Platon' : 'Aristoteles'}</h2>
+            <div className="text-[13px] font-medium text-gold">{copy.role}</div>
+            <h2 className="large-title mt-1 text-[28px] leading-none">{dept === 'platon' ? 'Platon' : 'Aristoteles'}</h2>
             <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-mute">{copy.text}</p>
           </div>
           <div className="grid grid-cols-2 gap-6 text-right">
             <div>
-              <div className="text-[11px] tracking-[0.14em] text-mute uppercase">Einträge</div>
+              <div className="text-[12px] font-medium text-mute">Einträge</div>
               <div className="num mt-1 text-[22px]">{entriesFor(data.entries, dept).length}</div>
             </div>
             <div>
-              <div className="text-[11px] tracking-[0.14em] text-mute uppercase">Zuletzt</div>
+              <div className="text-[12px] font-medium text-mute">Zuletzt</div>
               <div className="mt-2 text-[13px]">{entries[0] ? relative(entries[0].occurred_at || entries[0].created_at, now) : '—'}</div>
             </div>
           </div>
@@ -162,7 +162,7 @@ function EntryCard({ entry }: { entry: Row }) {
   const long = body.length > 320
   const kind = String(entry.kind || '')
   return (
-    <article className="rounded-xl border border-white/7 px-4 py-3">
+    <article className="rounded-xl border border-separator px-4 py-3">
       <div className="flex flex-wrap items-center gap-2 text-[12px] text-mute">
         <span className="num">{formatBerlin(entry.occurred_at || entry.created_at, 'short')}</span>
         <Chip tone={toneForKind(kind)}>{KIND_LABELS[kind] || kind}</Chip>

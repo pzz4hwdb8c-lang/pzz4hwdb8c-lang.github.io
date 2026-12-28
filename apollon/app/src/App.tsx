@@ -10,6 +10,7 @@ import { Department } from './pages/Department'
 import { Info } from './pages/Info'
 import { Login } from './pages/Login'
 import { Markets } from './pages/Markets'
+import { More } from './pages/More'
 import { News } from './pages/News'
 import { Overview } from './pages/Overview'
 import { Recap } from './pages/Recap'
@@ -74,6 +75,7 @@ export function App() {
       platon: 'Platon',
       aristoteles: 'Aristoteles',
       info: 'Info',
+      more: 'Mehr',
     }
     document.title = session ? `Apollon · ${titles[page]}` : 'Apollon · Trading Desk'
   }, [page, session])
@@ -105,7 +107,7 @@ export function App() {
       <div className="grid min-h-screen place-items-center">
         <div className="text-center">
           <Emblem size={56} />
-          <div className="display mt-4 text-[28px] tracking-[0.22em]">APOLLON</div>
+          <div className="large-title mt-4 text-[28px]">Apollon</div>
         </div>
       </div>
     )
@@ -129,7 +131,7 @@ export function App() {
           onRecap={() => setRecap(true)}
         >
           {error && (
-            <div className="mb-4 rounded-xl border border-loss/30 bg-loss/8 px-4 py-3 text-[13px] text-[#ffd0d3]">
+            <div className="mb-4 rounded-xl bg-loss/10 px-4 py-3 text-[13px] text-loss">
               Daten unvollständig: {error}
             </div>
           )}
@@ -140,6 +142,7 @@ export function App() {
           {page === 'platon' && <Department dept="platon" data={data} now={now} profile={profile} onRefresh={() => void refresh()} />}
           {page === 'aristoteles' && <Department dept="aristoteles" data={data} now={now} profile={profile} onRefresh={() => void refresh()} />}
           {page === 'info' && <Info account={account} risk={risk} />}
+          {page === 'more' && <More profile={profile} onNavigate={navigate} onRecap={() => setRecap(true)} onLogout={() => void supabase.auth.signOut()} />}
         </Shell>
       )}
       {!revealed && (

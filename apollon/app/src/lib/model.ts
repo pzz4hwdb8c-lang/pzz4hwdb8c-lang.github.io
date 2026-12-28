@@ -34,9 +34,9 @@ export const SYMBOLS = [
 
 export type Row = Record<string, unknown>
 
-export type PageId = 'overview' | 'markets' | 'news' | 'risk' | 'platon' | 'aristoteles' | 'info'
+export type PageId = 'overview' | 'markets' | 'news' | 'risk' | 'platon' | 'aristoteles' | 'info' | 'more'
 
-export const PAGES: PageId[] = ['overview', 'markets', 'news', 'risk', 'platon', 'aristoteles', 'info']
+export const PAGES: PageId[] = ['overview', 'markets', 'news', 'risk', 'platon', 'aristoteles', 'info', 'more']
 
 export function symKey(value: unknown): string {
   return String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
