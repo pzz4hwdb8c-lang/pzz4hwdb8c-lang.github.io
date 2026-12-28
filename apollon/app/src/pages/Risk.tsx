@@ -1,8 +1,9 @@
 import { Chip, Empty, Meter, ModeBadge, Panel } from '../components/ui'
 import { asFraction, eur, formatBerlin, pct, plain } from '../lib/format'
-import { capitalNote, primaryAccount, SYMBOLS, symbolLabel, type AccountView, type RiskView } from '../lib/model'
+import { analysisChain, capitalNote, primaryAccount, SYMBOLS, symbolLabel, toneForText, type AccountView, type DeskData, type RiskView } from '../lib/model'
 
-export function Risk({ account, risk }: { account: AccountView; risk: RiskView }) {
+export function Risk({ account, risk, data }: { account: AccountView; risk: RiskView; data: DeskData }) {
+  const chain = analysisChain(data.desk)
   const equity = account.equity
   const dailyUsed = equity && account.dayPnl != null && account.dayPnl < 0 ? Math.abs(account.dayPnl) / equity : 0
   const steps = risk.approvalChain.split('→').map((step) => step.trim()).filter(Boolean)
@@ -85,6 +86,39 @@ export function Risk({ account, risk }: { account: AccountView; risk: RiskView }
           </dl>
         </Panel>
       </div>
+
+      <Panel eyebrow="Kette" title="Analyse-Kette" right={<span className="text-[12px] text-mute">DESK</span>} bodyClass={chain.length ? 'overflow-x-auto px-2 pb-3' : 'px-5 pb-5'}>
+        {chain.length === 0 ? (
+          <Empty title="Noch keine Analyse-Kette" hint="Einträge mit DESK-Kennung erscheinen hier, sobald sie im Desk-Status liegen." />
+        ) : (
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Paar</th>
+                <th>Seite</th>
+                <th>Status</th>
+                <th>Stationen</th>
+                <th>Zeit</th>
+              </tr>
+            </thead>
+            <tbody>
+              {chain.map((row) => (
+                <tr key={row.id}>
+                  <td className="num text-gold-2">{row.id}</td>
+                  <td>{row.symbol}</td>
+                  <td>{row.side}</td>
+                  <td>{row.status ? <Chip tone={toneForText(row.status)}>{row.status}</Chip> : '—'}</td>
+                  <td className="max-w-[420px] text-[12.5px] text-ink/80">
+                    {row.stages.length === 0 ? '—' : row.stages.map((stage) => `${stage.label}${stage.verdict ? `: ${stage.verdict}` : ''}${stage.text ? ` — ${stage.text}` : ''}`).join(' · ')}
+                  </td>
+                  <td className="num whitespace-nowrap">{formatBerlin(row.updatedAt, 'short')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Panel>
 
       <Panel eyebrow="Freigabe" title="Entscheidungskette">
         <ol className="grid gap-3 md:grid-cols-3">

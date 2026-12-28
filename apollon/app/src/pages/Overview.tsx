@@ -124,7 +124,7 @@ export function Overview({
             <ProgressRing value={progress} label={`Fortschritt ${pct(progress, 0)} zum Ziel`} />
             <div>
               <div className="text-[13px] font-medium text-mute">Zielpfad</div>
-              <div className="num mt-1 text-[22px] font-semibold">{eur(account.baseEquity)} → {eur(account.targetEquity)}</div>
+              <div className="num mt-1 whitespace-nowrap text-[22px] font-semibold">{eur(account.baseEquity)} → {eur(account.targetEquity)}</div>
               <div className="mt-2 text-[13px] text-mute">{pct(progress, 2)} erreicht</div>
             </div>
           </div>
@@ -254,9 +254,9 @@ export function Overview({
       </Panel>
 
       <div className="stagger grid gap-4 lg:grid-cols-3">
-        <DeptCard title="Platon" meta={platon ? `${KIND_LABELS[String(platon.kind)] || platon.kind} · ${relative(platon.occurred_at || platon.created_at, now)}` : 'Keine Meldung'} body={String(platon?.title || platon?.body || 'Entscheidungen, Freigaben und Lehren erscheinen hier.')} action="Zur Abteilung" onClick={() => onNavigate('platon')} />
-        <DeptCard title="Aristoteles" meta={aristoteles ? `${KIND_LABELS[String(aristoteles.kind)] || aristoteles.kind} · ${relative(aristoteles.occurred_at || aristoteles.created_at, now)}` : 'Keine Meldung'} body={String(aristoteles?.title || aristoteles?.body || 'Setups, Scans und Vorschläge erscheinen hier.')} action="Zur Abteilung" onClick={() => onNavigate('aristoteles')} />
-        <DeptCard title="Aktuelle X-News" meta={news ? `${news.sourceLabel} · ${relative(news.at, now)}` : 'Keine Meldung'} body={news?.title || 'Nachrichten von X und den Abteilungen erscheinen im News Hub.'} action="Zum News Hub" onClick={() => onNavigate('news')} />
+        <DeptCard title="Letzte Entscheidung" meta={platon ? `${KIND_LABELS[String(platon.kind)] || platon.kind} · ${relative(platon.occurred_at || platon.created_at, now)}` : 'Keine Meldung'} body={String(platon?.title || platon?.body || 'Freigaben, Pläne und Lehren erscheinen hier, sobald sie im Desk liegen.')} action="Risiko öffnen" onClick={() => onNavigate('risk')} />
+        <DeptCard title="Letzte Marktanalyse" meta={aristoteles ? `${KIND_LABELS[String(aristoteles.kind)] || aristoteles.kind} · ${relative(aristoteles.occurred_at || aristoteles.created_at, now)}` : 'Keine Meldung'} body={String(aristoteles?.title || aristoteles?.body || 'Setups, Scans und Vorschläge erscheinen hier.')} action="Zu den Märkten" onClick={() => onNavigate('markets')} />
+        <DeptCard title="Aktuelle X-News" meta={news ? `${news.sourceLabel} · ${relative(news.at, now)}` : 'Keine Meldung'} body={news?.title || 'Nachrichten aus der X-Beobachtung und dem Desk erscheinen im News Hub.'} action="Zum News Hub" onClick={() => onNavigate('news')} />
       </div>
 
       <Panel eyebrow="Protokoll" title="Letzte Aktivität" delay={40}>

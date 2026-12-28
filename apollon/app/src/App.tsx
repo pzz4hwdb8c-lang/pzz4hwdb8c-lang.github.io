@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
+import { ApollonAssistant } from './components/ApollonAssistant'
 import { Emblem } from './components/Emblem'
 import { Shell } from './components/Shell'
+import { displayName } from './lib/format'
 import { profileFromSession } from './lib/auth'
 import { accountView, latestPositions, PAGES, primaryAccount, riskView, rulesOf, type PageId } from './lib/model'
 import { supabase } from './lib/supabase'
 import { useDesk } from './lib/useDesk'
-import { Department } from './pages/Department'
 import { Info } from './pages/Info'
 import { Login } from './pages/Login'
 import { Markets } from './pages/Markets'
@@ -16,8 +17,14 @@ import { Overview } from './pages/Overview'
 import { Recap } from './pages/Recap'
 import { Risk } from './pages/Risk'
 
+const LEGACY_PAGES: Record<string, PageId> = {
+  platon: 'overview',
+  aristoteles: 'overview',
+}
+
 function readPage(): PageId {
   const raw = window.location.hash.replace(/^#\/?/, '').split(/[?#]/)[0]
+  if (LEGACY_PAGES[raw]) return LEGACY_PAGES[raw]
   return (PAGES as string[]).includes(raw) ? (raw as PageId) : 'overview'
 }
 
@@ -28,7 +35,7 @@ export function App() {
   const [revealed, setRevealed] = useState(false)
   const [page, setPage] = useState<PageId>(readPage)
   const [now, setNow] = useState(() => new Date())
-  const { data, live, error, refresh } = useDesk(Boolean(session))
+  const { data, live, error } = useDesk(Boolean(session))
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data: payload }) => {
@@ -72,8 +79,6 @@ export function App() {
       markets: 'Märkte',
       news: 'News',
       risk: 'Risiko',
-      platon: 'Platon',
-      aristoteles: 'Aristoteles',
       info: 'Info',
       more: 'Mehr',
     }
@@ -138,12 +143,24 @@ export function App() {
           {page === 'overview' && <Overview now={now} data={data} account={account} positions={positions} risk={risk} onNavigate={navigate} />}
           {page === 'markets' && <Markets now={now} data={data} positions={positions} />}
           {page === 'news' && <News data={data} />}
-          {page === 'risk' && <Risk account={account} risk={risk} />}
-          {page === 'platon' && <Department dept="platon" data={data} now={now} profile={profile} onRefresh={() => void refresh()} />}
-          {page === 'aristoteles' && <Department dept="aristoteles" data={data} now={now} profile={profile} onRefresh={() => void refresh()} />}
-          {page === 'info' && <Info account={account} risk={risk} />}
+          {page === 'risk' && <Risk account={account} risk={risk} data={data} />}
+          {page === 'info' && <Info account={account} risk={risk} data={data} />}
           {page === 'more' && <More profile={profile} onNavigate={navigate} onRecap={() => setRecap(true)} onLogout={() => void supabase.auth.signOut()} />}
         </Shell>
+      )}
+      {revealed && (
+        <ApollonAssistant
+          ctx={{
+            now,
+            live,
+            loaded: data.loaded,
+            name: displayName(profile.username),
+            account,
+            positions,
+            risk,
+            data,
+          }}
+        />
       )}
       {!revealed && (
         <div className="grid min-h-screen place-items-center">

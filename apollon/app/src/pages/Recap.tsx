@@ -68,8 +68,8 @@ export function Recap({
           <Metric label="Letzter Sync" value={account.checkedAt ? `${formatBerlin(account.checkedAt, 'short')} · ${relative(account.checkedAt, now)}` : '—'} />
         </div>
         <div className="mt-4 grid gap-3 md:grid-cols-3">
-          <Highlight title="Platon" meta={platon ? formatBerlin(platon.occurred_at || platon.created_at, 'short') : '—'} body={String(platon?.title || platon?.body || '')} empty="Keine aktuelle Entscheidung." />
-          <Highlight title="Aristoteles" meta={aristoteles ? formatBerlin(aristoteles.occurred_at || aristoteles.created_at, 'short') : '—'} body={String(aristoteles?.title || aristoteles?.body || '')} empty="Keine aktuelle Analyse." />
+          <Highlight title="Entscheidung" meta={platon ? formatBerlin(platon.occurred_at || platon.created_at, 'short') : '—'} body={String(platon?.title || platon?.body || '')} empty="Keine aktuelle Entscheidung." />
+          <Highlight title="Marktanalyse" meta={aristoteles ? formatBerlin(aristoteles.occurred_at || aristoteles.created_at, 'short') : '—'} body={String(aristoteles?.title || aristoteles?.body || '')} empty="Keine aktuelle Analyse." />
           <Highlight title="X-News" meta={news ? formatBerlin(news.at, 'short') : '—'} body={news ? news.title : ''} empty="Keine aktuelle Meldung." />
         </div>
         <button type="button" className="btn-primary mt-6" onClick={onContinue}>

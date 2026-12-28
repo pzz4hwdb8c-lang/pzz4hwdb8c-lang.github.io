@@ -7,8 +7,8 @@ import { SYMBOLS, buildNews, sentimentTone, symbolLabel, symKey, type DeskData }
 const SOURCES = [
   { id: 'all', label: 'Alle' },
   { id: 'x', label: 'X' },
-  { id: 'platon', label: 'Platon' },
-  { id: 'aristoteles', label: 'Aristoteles' },
+  { id: 'platon', label: 'Entscheidung' },
+  { id: 'aristoteles', label: 'Technik' },
   { id: 'other', label: 'Weitere' },
 ] as const
 
@@ -49,7 +49,7 @@ export function News({ data }: { data: DeskData }) {
       <section className="reveal max-w-3xl">
         <div className="text-[13px] font-medium text-gold">X-Intelligence</div>
         <p className="mt-2 text-[15px] leading-relaxed text-mute">
-          Platon und Aristoteles beobachten X fortlaufend auf Forex, Gold und Makro. Dieser Hub bündelt die importierten Meldungen mit den News, Events und Warnungen beider Abteilungen.
+          Apollon beobachtet X fortlaufend auf Forex, Gold und Makro. Dieser Hub bündelt die importierten Meldungen mit den News, Events und Warnungen aus dem Desk.
         </p>
       </section>
 
@@ -81,7 +81,7 @@ export function News({ data }: { data: DeskData }) {
 
       {filtered.length === 0 ? (
         <div className="panel">
-          <Empty title="Keine Meldungen für diesen Filter" hint="Sobald X oder eine Abteilung etwas ablegt, erscheint es hier." />
+          <Empty title="Keine Meldungen für diesen Filter" hint="Sobald X oder das Desk etwas ablegt, erscheint es hier." />
         </div>
       ) : (
         <div className="space-y-3">

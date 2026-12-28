@@ -20,7 +20,7 @@ function finiteOr(value: number | null | undefined, fallback: number): number {
 }
 export const STALE_MS = 20 * 60 * 1000
 
-export const APPROVAL_CHAIN = 'Aristoteles-Setup → Platon News & Entscheidung → Automatische Engine-Limits'
+export const APPROVAL_CHAIN = 'Technik-Setup → News und Entscheidung → Automatische Engine-Limits'
 
 export const SYMBOLS = [
   { symbol: 'AUDUSD', display: 'AUD/USD' },
@@ -34,9 +34,9 @@ export const SYMBOLS = [
 
 export type Row = Record<string, unknown>
 
-export type PageId = 'overview' | 'markets' | 'news' | 'risk' | 'platon' | 'aristoteles' | 'info' | 'more'
+export type PageId = 'overview' | 'markets' | 'news' | 'risk' | 'info' | 'more'
 
-export const PAGES: PageId[] = ['overview', 'markets', 'news', 'risk', 'platon', 'aristoteles', 'info', 'more']
+export const PAGES: PageId[] = ['overview', 'markets', 'news', 'risk', 'info', 'more']
 
 export function symKey(value: unknown): string {
   return String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
@@ -382,7 +382,7 @@ function asRecord(value: unknown): Row {
 
 function cleanChain(value: unknown): string {
   const text = String(value ?? '').trim()
-  if (!text || /pythagoras|herodot|jarvis|grokbot|\bprime\b|\batlas\b|\bpower\b/i.test(text)) return APPROVAL_CHAIN
+  if (!text || /pythagoras|herodot|jarvis|grokbot|\bprime\b|\batlas\b|\bpower\b|platon|aristoteles/i.test(text)) return APPROVAL_CHAIN
   return text
 }
 
@@ -587,7 +587,7 @@ export function buildNews(newsRows: Row[], entries: Row[]): NewsCard[] {
       id: `news-${String(row.id ?? index)}`,
       at: row.observed_at || row.published_at || row.created_at,
       sourceKey,
-      sourceLabel: sourceKey === 'x' ? 'X' : source,
+      sourceLabel: sourceKey === 'x' ? 'X' : sourceKey === 'platon' ? 'Entscheidung' : sourceKey === 'aristoteles' ? 'Technik' : source,
       symbol: row.symbol || row.pair || row.instrument ? String(row.symbol || row.pair || row.instrument) : null,
       title: lead.title,
       body: lead.body,
@@ -603,7 +603,7 @@ export function buildNews(newsRows: Row[], entries: Row[]): NewsCard[] {
       const source = String(row.source || row.author || row.department || '')
       const sourceKey = sourceKeyFor(String(row.department || ''), source, false)
       const lead = splitLead(String(row.title || ''), String(row.body || ''))
-      const label = sourceKey === 'platon' ? 'Platon' : sourceKey === 'aristoteles' ? 'Aristoteles' : sourceKey === 'x' ? 'X' : source || 'Weitere'
+      const label = sourceKey === 'platon' ? 'Entscheidung' : sourceKey === 'aristoteles' ? 'Technik' : sourceKey === 'x' ? 'X' : source || 'Weitere'
       return {
         id: `entry-${String(row.id ?? row.fingerprint ?? index)}`,
         at: row.occurred_at || row.created_at,
